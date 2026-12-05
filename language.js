@@ -162,7 +162,7 @@
     "Hello! I'm the OSCA Virtual Assistant. How can I help you today?":"Kumusta! Ako ang OSCA Virtual Assistant. Paano kita matutulungan ngayon?",
     "Mga maaari mong itanong / You may ask:":"Mga maaari mong itanong:","Walang Birth Certificate":"Walang Birth Certificate",
     "Bayad sa Senior Citizen ID":"Bayad sa Senior Citizen ID","National ID para sa Bedridden":"National ID para sa mga bedridden",
-    "Assistant is typing...":"Nagta-type ang assistant...","AI-generated responses may contain errors.":"Maaaring may pagkakamali ang mga sagot na binuo ng AI.",
+    "Assistant is typing...":"Nagta-type ang assistant...",
     "Close":"Isara","Select":"Pumili","Select sex":"Pumili ng kasarian","Select civil status":"Pumili ng katayuang sibil",
     "Select educational attainment":"Pumili ng natapos na pag-aaral","Select religion":"Pumili ng relihiyon","Select monthly income":"Pumili ng buwanang kita",
     "No file selected":"Walang napiling file","Please specify":"Pak tukuyin"
