@@ -166,26 +166,12 @@ async function verifyApplicantFace(files) {
     }
 
 
-    /*
-     * All three conditions must pass.
-     *
-     * success          = Python request worked
-     * livenessPassed   = live person, not detected spoof
-     * verified         = face matches uploaded ID
-     */
-    if (
-        result.success !== true ||
-        result.livenessPassed !== true ||
-        result.verified !== true
-    ) {
-
-        throw new Error(
-            result.message ||
-            "Face verification failed."
-        );
+    // Successful service responses with failed/uncertain matching or
+    // liveness are retained for authorized OSCA manual review. Service
+    // outages and invalid responses still stop submission for a safe retry.
+    if (result.success !== true) {
+        throw new Error(result.message || "Face verification could not be completed. Please try again.");
     }
-
-
     return result;
 }
 
@@ -585,25 +571,31 @@ export async function registerApplication(payload, files) {
                         applicationId,
 
                     verified:
-                        true,
+                        faceVerification.verified === true,
 
                     initial_verified:
-                        result.initialVerified === true,
+                        faceVerification.initialVerified === true,
 
                     alternative_verified:
-                        result.alternativeVerified === true,
+                        faceVerification.alternativeVerified === true,
 
                     alternative_similarity:
-                        result.alternativeSimilarity ?? null,
+                        faceVerification.alternativeSimilarity ?? null,
 
                     verification_path:
-                        result.verificationPath || "valid_id",
+                        faceVerification.verificationPath || "valid_id",
 
                     requires_additional_review:
-                        result.requiresAdditionalReview === true,
+                        faceVerification.requiresAdditionalReview === true ||
+                        faceVerification.verified !== true ||
+                        faceVerification.livenessPassed !== true,
 
                     staff_review_status:
-                        result.requiresAdditionalReview === true ? "pending" : "not_required",
+                        (
+                            faceVerification.requiresAdditionalReview === true ||
+                            faceVerification.verified !== true ||
+                            faceVerification.livenessPassed !== true
+                        ) ? "pending" : "not_required",
 
                     similarity:
                         faceVerification.similarity ??
@@ -630,9 +622,11 @@ export async function registerApplication(payload, files) {
                         null,
 
                     verification_method:
-                        result.requiresAdditionalReview === true
-                            ? "YuNet + MiniFASNetV2 + SFace (latest photo fallback)"
-                            : "YuNet + MiniFASNetV2 + SFace"
+                        (
+                            faceVerification.requiresAdditionalReview === true ||
+                            faceVerification.verified !== true ||
+                            faceVerification.livenessPassed !== true
+                        ) ? "YuNet + MiniFASNetV2 + SFace (manual review required)" : "YuNet + MiniFASNetV2 + SFace"
                 }
             ]);
 
