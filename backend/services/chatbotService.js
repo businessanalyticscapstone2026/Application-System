@@ -448,6 +448,42 @@ OSCA and Senior Citizen ID concerns.
 ${OSCA_KNOWLEDGE}
 `;
 
+function getLocalSmallTalkReply(message) {
+  const normalized = normalizeMessage(message);
+  const filipino = /\\b(hi|hello|hey|good morning|good afternoon|good evening|kumusta|kamusta|magandang umaga|magandang hapon|magandang gabi|salamat|thank you|thanks)\\b/.test(normalized);
+
+  if (/^(hi|hello|hey|good morning|good afternoon|good evening|kumusta|kamusta|magandang umaga|magandang hapon|magandang gabi)$/.test(normalized)) {
+    return prefersEnglish(message)
+      ? "Hello! I'm the OSCA Bauan Virtual Assistant. I can help with Senior Citizen ID application requirements and other approved OSCA inquiries. What would you like to know?"
+      : "Kumusta po! Ako ang OSCA Bauan Virtual Assistant. Maaari akong tumulong tungkol sa mga requirements ng Senior Citizen ID at iba pang aprubadong impormasyon ng OSCA. Ano po ang maitutulong ko?";
+  }
+
+  if (/^(thank you|thanks|salamat|maraming salamat|thank you po|salamat po)$/.test(normalized)) {
+    return prefersEnglish(message)
+      ? "You're welcome! If you have another question about your Senior Citizen ID application, feel free to ask."
+      : "Walang anuman po! Kung may iba pa kayong katanungan tungkol sa inyong Senior Citizen ID application, magtanong lamang po.";
+  }
+
+  return null;
+}
+
+async function createGeminiInteractionWithRetry(ai, request) {
+  try {
+    return await ai.interactions.create(request);
+  } catch (error) {
+    const status = Number(error?.status || error?.code || error?.response?.status);
+
+    // Retry only temporary service failures. Retrying a 429 quota error
+    // would consume time without restoring the exhausted free-tier quota.
+    if (status !== 503 && status !== 502 && status !== 504) {
+      throw error;
+    }
+
+    await new Promise(resolve => setTimeout(resolve, 1200));
+    return await ai.interactions.create(request);
+  }
+}
+
 export async function askGemini(
   message,
   previousInteractionId = null,
@@ -458,6 +494,15 @@ export async function askGemini(
     throw new Error(
       "A message is required."
     );
+  }
+
+  const smallTalkReply = getLocalSmallTalkReply(message);
+  if (smallTalkReply) {
+    return {
+      reply: smallTalkReply,
+      interactionId: previousInteractionId || null,
+      source: "local_small_talk"
+    };
   }
 
   const localFaq =
@@ -527,7 +572,17 @@ Respond according to the instructions above.
   // Stream generated text to the browser as soon as Gemini emits it.
   // The normal non-streaming behavior remains available to other callers.
   if (typeof onToken === "function") {
-    const stream = await ai.interactions.create(request);
+    let stream;
+    try {
+      stream = await createGeminiInteractionWithRetry(ai, request);
+    } catch (error) {
+      console.error("Gemini streaming request failed:", error);
+      return {
+        reply: "I'm temporarily unable to access the OSCA information assistant. Your message was not processed. Please try again later or contact OSCA Bauan directly for assistance. I cannot confirm application requirements or status while the assistant is unavailable.",
+        interactionId: previousInteractionId || null,
+        source: "fallback"
+      };
+    }
     let reply = "";
     let interactionId = null;
 
@@ -558,8 +613,17 @@ Respond according to the instructions above.
     };
   }
 
-  const interaction =
-    await ai.interactions.create(request);
+  let interaction;
+  try {
+    interaction = await createGeminiInteractionWithRetry(ai, request);
+  } catch (error) {
+    console.error("Gemini request failed:", error);
+    return {
+      reply: "I'm temporarily unable to access the OSCA information assistant. Your message was not processed. Please try again later or contact OSCA Bauan directly for assistance. I cannot confirm application requirements or status while the assistant is unavailable.",
+      interactionId: previousInteractionId || null,
+      source: "fallback"
+    };
+  }
 
   const reply =
     interaction.output_text;
