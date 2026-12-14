@@ -450,7 +450,6 @@ ${OSCA_KNOWLEDGE}
 
 function getLocalSmallTalkReply(message) {
   const normalized = normalizeMessage(message);
-  const filipino = /\\b(hi|hello|hey|good morning|good afternoon|good evening|kumusta|kamusta|magandang umaga|magandang hapon|magandang gabi|salamat|thank you|thanks)\\b/.test(normalized);
 
   if (/^(hi|hello|hey|good morning|good afternoon|good evening|kumusta|kamusta|magandang umaga|magandang hapon|magandang gabi)$/.test(normalized)) {
     return prefersEnglish(message)
