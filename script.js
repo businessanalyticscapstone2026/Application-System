@@ -7726,15 +7726,7 @@ function setupOscaChatbot() {
     );
 
 
-    /*
-    * Hide the initial suggestions once
-    * the conversation begins.
-    */
-    if (suggestions) {
-      suggestions.hidden = true;
-    }
-
-
+    // Keep the suggested questions available throughout the conversation.
     setLoading(true);
 
 
