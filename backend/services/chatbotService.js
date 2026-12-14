@@ -527,7 +527,7 @@ async function runOpenAICompatibleProvider({
   let reply = "";
 
   const processBlock = (block) => {
-    for (const line of block.split("\\n")) {
+    for (const line of block.split("\n")) {
       const trimmed = line.trim();
       if (!trimmed.startsWith("data:")) continue;
       const data = trimmed.slice(5).trim();
@@ -557,7 +557,7 @@ async function runOpenAICompatibleProvider({
       const { value, done } = await reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
-      const blocks = buffer.split("\\n\\n");
+      const blocks = buffer.split("\n\n");
       buffer = blocks.pop() || "";
       for (const block of blocks) processBlock(block);
     }
