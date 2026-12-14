@@ -483,6 +483,96 @@ async function createGeminiInteractionWithRetry(ai, request) {
   }
 }
 
+async function runOpenAICompatibleProvider({
+  name,
+  endpoint,
+  apiKey,
+  model,
+  prompt,
+  onToken,
+  extraHeaders = {}
+}) {
+  if (!apiKey) throw new Error(`${name} API key is not configured.`);
+
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+      "Accept": "text/event-stream",
+      ...extraHeaders
+    },
+    body: JSON.stringify({
+      model,
+      messages: [
+        { role: "system", content: SYSTEM_INSTRUCTIONS },
+        { role: "user", content: prompt.replace(SYSTEM_INSTRUCTIONS, "").trim() }
+      ],
+      stream: true,
+      temperature: 0.2,
+      max_tokens: 700
+    }),
+    signal: AbortSignal.timeout(45000)
+  });
+
+  if (!response.ok) {
+    const body = await response.text().catch(() => "");
+    throw new Error(`HTTP ${response.status}: ${body.slice(0, 500)}`);
+  }
+  if (!response.body) throw new Error("Provider returned no response stream.");
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let reply = "";
+
+  const processBlock = (block) => {
+    for (const line of block.split("\\n")) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("data:")) continue;
+      const data = trimmed.slice(5).trim();
+      if (!data || data === "[DONE]") continue;
+
+      let payload;
+      try {
+        payload = JSON.parse(data);
+      } catch {
+        continue;
+      }
+
+      if (payload.error) {
+        throw new Error(payload.error.message || "Provider stream error.");
+      }
+
+      const text = payload.choices?.[0]?.delta?.content;
+      if (typeof text === "string" && text) {
+        reply += text;
+        if (typeof onToken === "function") onToken(text);
+      }
+    }
+  };
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const blocks = buffer.split("\\n\\n");
+      buffer = blocks.pop() || "";
+      for (const block of blocks) processBlock(block);
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) processBlock(buffer);
+  } catch (error) {
+    await reader.cancel().catch(() => {});
+    if (reply) error.chatbotPartialOutput = true;
+    throw error;
+  }
+
+  if (!reply.trim()) throw new Error("Provider returned an empty response.");
+  return { reply, interactionId: null, source: name.toLowerCase().replace(/[^a-z0-9]+/g, "_") };
+}
+
 export async function askGemini(
   message,
   previousInteractionId = null,
@@ -549,97 +639,117 @@ ${message.trim()}
 Respond according to the instructions above.
 `;
 
-  const request = {
-    model:
-      "gemini-3.6-flash",
-
-    input:
-      prompt,
-
+  const geminiRequest = {
+    model: process.env.GEMINI_MODEL || "gemini-3.6-flash",
+    input: prompt,
     ...(typeof onToken === "function" ? { stream: true } : {})
   };
 
   if (previousInteractionId) {
-
-    request.previous_interaction_id =
-      previousInteractionId;
-
+    geminiRequest.previous_interaction_id = previousInteractionId;
   }
 
-  const ai = await getAiClient();
+  const failures = [];
 
-  // Stream generated text to the browser as soon as Gemini emits it.
-  // The normal non-streaming behavior remains available to other callers.
-  if (typeof onToken === "function") {
-    let stream;
-    try {
-      stream = await createGeminiInteractionWithRetry(ai, request);
-    } catch (error) {
-      console.error("Gemini streaming request failed:", error);
-      return {
-        reply: "I'm temporarily unable to access the OSCA information assistant. Your message was not processed. Please try again later or contact OSCA Bauan directly for assistance. I cannot confirm application requirements or status while the assistant is unavailable.",
-        interactionId: previousInteractionId || null,
-        source: "fallback"
-      };
+  // Provider order: Gemini first, then Groq, OpenRouter, and Cloudflare.
+  // Each provider receives only the current applicant message and approved
+  // OSCA instructions; no applicant account or application records are sent.
+  const providers = [
+    {
+      name: "Gemini",
+      enabled: true,
+      run: async () => {
+        const ai = await getAiClient();
+        const stream = await createGeminiInteractionWithRetry(ai, geminiRequest);
+        let reply = "";
+        let interactionId = null;
+
+        for await (const event of stream) {
+          if (event.event_type === "interaction.created") {
+            interactionId = event.interaction?.id || null;
+          } else if (
+            event.event_type === "step.delta" &&
+            event.delta?.type === "text" &&
+            typeof event.delta.text === "string"
+          ) {
+            reply += event.delta.text;
+            if (typeof onToken === "function") onToken(event.delta.text);
+          } else if (event.event_type === "interaction.completed") {
+            interactionId = event.interaction?.id || interactionId;
+          }
+        }
+
+        if (!reply.trim()) throw new Error("Gemini returned an empty response.");
+        return { reply, interactionId, source: "gemini" };
+      }
+    },
+    {
+      name: "Groq",
+      enabled: Boolean(process.env.GROQ_API_KEY),
+      run: () => runOpenAICompatibleProvider({
+        name: "Groq",
+        endpoint: "https://api.groq.com/openai/v1/chat/completions",
+        apiKey: process.env.GROQ_API_KEY,
+        model: process.env.GROQ_CHATBOT_MODEL || "llama-3.3-70b-versatile",
+        prompt,
+        onToken
+      })
+    },
+    {
+      name: "OpenRouter",
+      enabled: Boolean(process.env.OPENROUTER_API_KEY),
+      run: () => runOpenAICompatibleProvider({
+        name: "OpenRouter",
+        endpoint: "https://openrouter.ai/api/v1/chat/completions",
+        apiKey: process.env.OPENROUTER_API_KEY,
+        model: process.env.OPENROUTER_CHATBOT_MODEL || "meta-llama/llama-3.3-70b-instruct:free",
+        prompt,
+        onToken,
+        extraHeaders: {
+          "HTTP-Referer": process.env.OPENROUTER_SITE_URL || "https://osca-application.techsite.live",
+          "X-Title": "OSCA Bauan Virtual Assistant"
+        }
+      })
+    },
+    {
+      name: "Cloudflare Workers AI",
+      enabled: Boolean(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN),
+      run: () => runOpenAICompatibleProvider({
+        name: "Cloudflare Workers AI",
+        endpoint: `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`,
+        apiKey: process.env.CLOUDFLARE_API_TOKEN,
+        model: process.env.CLOUDFLARE_CHATBOT_MODEL || "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        prompt,
+        onToken
+      })
     }
-    let reply = "";
-    let interactionId = null;
+  ];
 
-    for await (const event of stream) {
-      if (event.event_type === "interaction.created") {
-        interactionId = event.interaction?.id || null;
-      } else if (
-        event.event_type === "step.delta" &&
-        event.delta?.type === "text" &&
-        typeof event.delta.text === "string"
-      ) {
-        reply += event.delta.text;
-        onToken(event.delta.text);
-      } else if (event.event_type === "interaction.completed") {
-        interactionId =
-          event.interaction?.id || interactionId;
+  for (const provider of providers) {
+    if (!provider.enabled) continue;
+
+    try {
+      console.info(`[chatbot] Trying provider: ${provider.name}`);
+      const result = await provider.run();
+      console.info(`[chatbot] Provider succeeded: ${provider.name}`);
+      return result;
+    } catch (error) {
+      const message = error?.message || String(error);
+      console.error(`[chatbot] Provider failed (${provider.name}):`, message);
+      failures.push(`${provider.name}: ${message}`);
+
+      // Do not switch providers after sending partial text to the browser:
+      // doing so would append a second answer to the first one.
+      if (typeof onToken === "function" && error?.chatbotPartialOutput) {
+        throw error;
       }
     }
-
-    if (!reply.trim()) {
-      throw new Error("Gemini did not return a response.");
-    }
-
-    return {
-      reply,
-      interactionId,
-      source: "gemini"
-    };
   }
 
-  let interaction;
-  try {
-    interaction = await createGeminiInteractionWithRetry(ai, request);
-  } catch (error) {
-    console.error("Gemini request failed:", error);
-    return {
-      reply: "I'm temporarily unable to access the OSCA information assistant. Your message was not processed. Please try again later or contact OSCA Bauan directly for assistance. I cannot confirm application requirements or status while the assistant is unavailable.",
-      interactionId: previousInteractionId || null,
-      source: "fallback"
-    };
-  }
-
-  const reply =
-    interaction.output_text;
-
-  if (!reply) {
-    throw new Error(
-      "Gemini did not return a response."
-    );
-  }
-
+  console.error("[chatbot] All configured AI providers failed.", failures);
   return {
-    reply: reply,
-
-    interactionId:
-      interaction.id,
-
-    source:
-      "gemini"
+    reply: "I'm temporarily unable to access the OSCA information assistant. Your message was not processed. Please try again later or contact OSCA Bauan directly for assistance. I cannot confirm application requirements or status while the assistant is unavailable.",
+    interactionId: previousInteractionId || null,
+    source: "fallback"
   };
 }
