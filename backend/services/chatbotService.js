@@ -664,19 +664,24 @@ Respond according to the instructions above.
         let reply = "";
         let interactionId = null;
 
-        for await (const event of stream) {
-          if (event.event_type === "interaction.created") {
-            interactionId = event.interaction?.id || null;
-          } else if (
-            event.event_type === "step.delta" &&
-            event.delta?.type === "text" &&
-            typeof event.delta.text === "string"
-          ) {
-            reply += event.delta.text;
-            if (typeof onToken === "function") onToken(event.delta.text);
-          } else if (event.event_type === "interaction.completed") {
-            interactionId = event.interaction?.id || interactionId;
+        try {
+          for await (const event of stream) {
+            if (event.event_type === "interaction.created") {
+              interactionId = event.interaction?.id || null;
+            } else if (
+              event.event_type === "step.delta" &&
+              event.delta?.type === "text" &&
+              typeof event.delta.text === "string"
+            ) {
+              reply += event.delta.text;
+              if (typeof onToken === "function") onToken(event.delta.text);
+            } else if (event.event_type === "interaction.completed") {
+              interactionId = event.interaction?.id || interactionId;
+            }
           }
+        } catch (error) {
+          if (reply) error.chatbotPartialOutput = true;
+          throw error;
         }
 
         if (!reply.trim()) throw new Error("Gemini returned an empty response.");
