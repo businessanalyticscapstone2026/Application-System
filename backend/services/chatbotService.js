@@ -707,7 +707,7 @@ Respond according to the instructions above.
         name: "OpenRouter",
         endpoint: "https://openrouter.ai/api/v1/chat/completions",
         apiKey: process.env.OPENROUTER_API_KEY,
-        model: process.env.OPENROUTER_CHATBOT_MODEL || "meta-llama/llama-3.3-70b-instruct:free",
+        model: process.env.OPENROUTER_MODEL || "meta-llama/llama-3.3-70b-instruct:free",
         prompt,
         onToken,
         extraHeaders: {
@@ -723,7 +723,7 @@ Respond according to the instructions above.
         name: "Cloudflare Workers AI",
         endpoint: `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`,
         apiKey: process.env.CLOUDFLARE_API_TOKEN,
-        model: process.env.CLOUDFLARE_CHATBOT_MODEL || "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        model: process.env.CLOUDFLARE_AI_MODEL || "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
         prompt,
         onToken
       })
