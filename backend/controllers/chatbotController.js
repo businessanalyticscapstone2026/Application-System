@@ -37,9 +37,9 @@ export async function sendChatMessage(
       (text) => sendEvent("token", { text })
     );
 
-    // Local FAQ responses are returned as a complete answer, so send them
-    // as one chunk; Gemini answers have already been streamed incrementally.
-    if (result.source === "local_faq") {
+    // Local FAQ, greeting, and fallback responses are complete answers.
+    // Gemini answers have already been streamed incrementally.
+    if (result.source !== "gemini") {
       sendEvent("token", { text: result.reply });
     }
 
