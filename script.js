@@ -7536,8 +7536,9 @@ function setupOscaChatbot() {
      * textContent is intentional.
      * Do not use innerHTML with AI output.
      */
+    // Keep AI output safe as plain text while removing Markdown bold markers.
     bubble.textContent =
-      text;
+      String(text || "").replace(/\\*\\*/g, "");
 
 
     content.appendChild(
@@ -7775,7 +7776,9 @@ function setupOscaChatbot() {
         const botMessages = messages.querySelectorAll(".bot-message .chat-bubble");
         const activeBubble = botMessages[botMessages.length - 1];
         if (activeBubble) {
-          activeBubble.textContent = streamedReply;
+          // The chat intentionally renders AI output as text (never HTML).
+          // Remove Markdown bold markers so users do not see literal ** characters.
+          activeBubble.textContent = streamedReply.replace(/\\*\\*/g, "");
           messages.scrollTop = messages.scrollHeight;
         }
       };
