@@ -18,13 +18,15 @@ import {
 } from "../controllers/applicationController.js";
 
 import { getApplicationStatus } from "../controllers/statusController.js";
-import { verifyFace, verifyAge, screenDocument, verificationHealth } from "../controllers/verificationController.js";
+import { verifyFace, verifyAge, screenDocument, verificationHealth, verifyAgeOcrTest } from "../controllers/verificationController.js";
 
 const router = express.Router();
 
 router.post("/upload-ticket", createApplicationUploadTicket);
 router.post("/verify-face", verifyFace);
 router.post("/verify-age", verifyAge);
+// Temporary, access-key-protected OCR evaluation endpoint. Remove after testing.
+router.post("/ocr-test", upload.single("document"), verifyAgeOcrTest);
 router.post("/screen-document", screenDocument);
 router.get("/verification-health", verificationHealth);
 router.get("/test", testDatabase);
