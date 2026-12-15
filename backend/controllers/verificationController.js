@@ -158,7 +158,7 @@ export async function verifyAgeOcrTest(req, res) {
     }
 
     const dateOfBirth = String(req.body?.date_of_birth || "").trim();
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(dateOfBirth)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) {
         return res.status(400).json({
             success: false,
             message: "Enter the date of birth in YYYY-MM-DD format."
