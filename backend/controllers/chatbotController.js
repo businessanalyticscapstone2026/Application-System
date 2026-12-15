@@ -37,9 +37,15 @@ export async function sendChatMessage(
       (text) => sendEvent("token", { text })
     );
 
-    // Local FAQ, greeting, and fallback responses are complete answers.
-    // Gemini answers have already been streamed incrementally.
-    if (result.source !== "gemini") {
+    // Local responses and the final fallback are returned as complete text.
+    // All configured AI providers stream tokens through the onToken callback.
+    const streamedSources = new Set([
+      "gemini",
+      "groq",
+      "openrouter",
+      "cloudflare_workers_ai"
+    ]);
+    if (!streamedSources.has(result.source)) {
       sendEvent("token", { text: result.reply });
     }
 
