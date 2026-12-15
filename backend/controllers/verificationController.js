@@ -1,5 +1,4 @@
 import { hydrateUploadedFiles } from "../services/storageService.js";
-import { timingSafeEqual } from "node:crypto";
 
 const SERVICE_URLS = {
     face: process.env.FACE_VERIFICATION_URL,
@@ -111,82 +110,5 @@ export async function screenDocument(req, res) {
         return res.status(status).json(result);
     } catch (error) {
         return res.status(error.status || 502).json({ success: false, passed: false, message: error.message || "Document screening failed." });
-    }
-}
-
-
-// =====================================================
-// TEMPORARY OCR EVALUATION ENDPOINT
-// Remove this handler and its route after the 30-sample evaluation.
-// Requires OCR_TEST_ACCESS_KEY in Vercel environment variables.
-// =====================================================
-export async function verifyAgeOcrTest(req, res) {
-    const configuredKey = process.env.OCR_TEST_ACCESS_KEY;
-    const suppliedKey = String(req.get("x-ocr-test-key") || "");
-    const expected = Buffer.from(String(configuredKey || ""));
-    const supplied = Buffer.from(suppliedKey);
-
-    if (!configuredKey) {
-        return res.status(503).json({
-            success: false,
-            message: "OCR testing is not enabled. Configure OCR_TEST_ACCESS_KEY in Vercel."
-        });
-    }
-
-    if (
-        expected.length !== supplied.length ||
-        !timingSafeEqual(expected, supplied)
-    ) {
-        return res.status(401).json({
-            success: false,
-            message: "Invalid OCR testing access key."
-        });
-    }
-
-    if (!req.file?.buffer) {
-        return res.status(400).json({
-            success: false,
-            message: "Select a synthetic ID image to test."
-        });
-    }
-
-    if (req.file.size > 4 * 1024 * 1024) {
-        return res.status(413).json({
-            success: false,
-            message: "Test images must be 4 MB or smaller."
-        });
-    }
-
-    const dateOfBirth = String(req.body?.date_of_birth || "").trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) {
-        return res.status(400).json({
-            success: false,
-            message: "Enter the date of birth in YYYY-MM-DD format."
-        });
-    }
-
-    try {
-        const { status, result } = await forwardMultipart(
-            "age",
-            "verify-age",
-            { date_of_birth: dateOfBirth },
-            {
-                document: {
-                    buffer: req.file.buffer,
-                    originalname: req.file.originalname || "synthetic-test-id",
-                    mimetype: req.file.mimetype || "application/octet-stream"
-                }
-            }
-        );
-
-        res.set("Cache-Control", "no-store");
-        return res.status(status).json(result);
-    } catch (error) {
-        console.error("[ocr-test] Verification request failed:", error?.message || error);
-        return res.status(error.status || 502).json({
-            success: false,
-            verified: false,
-            message: "The age-verification service could not process the test image."
-        });
     }
 }
