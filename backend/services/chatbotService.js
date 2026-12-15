@@ -137,10 +137,10 @@ const LOCAL_FAQS = [
     id: "id_fee",
 
     filipinoAnswer:
-      "Libre ang unang beses na pagkuha ng Senior Citizen ID. Para naman sa pangalawang beses o mga susunod pang pagkuha, may bayad na ₱50.00.",
+      "Libre ang unang beses na pagkuha ng Senior Citizen ID. Para sa pangalawa at mga susunod pang issuance, kabilang ang replacement ng nawala o nasirang ID, may bayad na ₱50.00.",
 
     englishAnswer:
-      "The first issuance of a Senior Citizen ID is free. For the second and succeeding issuances, the fee is ₱50.00.",
+      "The first issuance of a Senior Citizen ID is free. The second and succeeding issuances, including replacement of a lost or damaged ID, have a fee of ₱50.00.",
 
     patterns: [
       "magkano senior citizen id",
@@ -154,12 +154,24 @@ const LOCAL_FAQS = [
       "pangalawang kuha",
       "pangalawang beses",
       "nawala id magkano",
+      "nawala ang senior citizen id",
+      "nawala ang id",
+      "lost senior citizen id",
+      "lost my senior citizen card",
+      "lost my id",
       "replacement id fee",
+      "replacement senior citizen id",
+      "replace my senior citizen id",
+      "damaged senior citizen id",
+      "nasira ang senior citizen id",
+      "nasira ang id",
       "senior citizen id fee",
       "senior citizen id cost",
       "how much senior citizen id",
       "how much does senior citizen id cost",
-      "is senior citizen id free"
+      "is senior citizen id free",
+      "is replacement id free",
+      "do i need to pay for a replacement id"
     ]
   }
 
@@ -212,22 +224,16 @@ function prefersEnglish(message) {
   ];
 
   const englishWords = [
-    "how",
-    "what",
-    "why",
-    "when",
-    "where",
-    "can",
-    "could",
-    "does",
-    "do",
-    "is",
-    "are",
-    "have",
-    "without",
-    "instead",
-    "cost",
-    "fee"
+    "how", "what", "why", "when", "where", "who", "which",
+    "can", "could", "would", "should", "does", "do", "did",
+    "is", "are", "am", "was", "were", "have", "has", "had",
+    "without", "instead", "cost", "fee", "lost", "lose",
+    "replacement", "replace", "damaged", "broken", "free",
+    "first", "second", "succeeding", "application", "apply",
+    "senior", "citizen", "card", "id", "please", "thank",
+    "my", "me", "i", "you", "your", "the", "a", "an",
+    "and", "or", "if", "not", "what", "there", "this",
+    "that", "for", "to", "of", "in", "on"
   ];
 
   let filipinoScore = 0;
