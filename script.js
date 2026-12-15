@@ -7477,6 +7477,14 @@ function setupOscaChatbot() {
     );
   }
 
+  function cleanChatbotDisplayText(value) {
+    return String(value || "")
+      .replace(/\*\*/g, "")
+      .replace(/^\s*(?:hello|hi)[!,]?\s+i(?:'|’)m\s+the\s+osca\s+bauan\s+virtual\s+assistant\.?\s*/i, "")
+      .replace(/^\s*(?:hello|hi)[!,]?\s+i\s+am\s+the\s+osca\s+bauan\s+virtual\s+assistant\.?\s*/i, "")
+      .trimStart();
+  }
+
   function addMessage(
     text,
     sender
@@ -7538,7 +7546,7 @@ function setupOscaChatbot() {
      */
     // Keep AI output safe as plain text while removing Markdown bold markers.
     bubble.textContent =
-      String(text || "").replace(/\\*\\*/g, "");
+      cleanChatbotDisplayText(text);
 
 
     content.appendChild(
@@ -7778,7 +7786,7 @@ function setupOscaChatbot() {
         if (activeBubble) {
           // The chat intentionally renders AI output as text (never HTML).
           // Remove Markdown bold markers so users do not see literal ** characters.
-          activeBubble.textContent = streamedReply.replace(/\\*\\*/g, "");
+          activeBubble.textContent = cleanChatbotDisplayText(streamedReply);
           messages.scrollTop = messages.scrollHeight;
         }
       };
