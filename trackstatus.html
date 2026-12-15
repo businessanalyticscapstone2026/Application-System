@@ -52,7 +52,7 @@
       </h1>
 
       <p class="verify-copy">
-        Enter the unique Application ID provided after your successful submission.
+        Enter your Application ID and Personal PIN to view your application status.
       </p>
 
       <form
@@ -76,6 +76,9 @@
           autocapitalize="characters"
           aria-label="Application ID"
         >
+
+        <label class="verify-field-label" for="application-pin-input">Personal PIN</label>
+        <input id="application-pin-input" type="password" inputmode="numeric" pattern="[0-9]{4,6}" minlength="4" maxlength="6" autocomplete="off" aria-label="Personal PIN" required>
 
         <p
           id="application-id-error"

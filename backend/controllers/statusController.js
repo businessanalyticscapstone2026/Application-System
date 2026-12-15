@@ -1,7 +1,16 @@
 import { supabase } from "../supabase.js";
+import { authenticateApplicationPin } from "../services/applicationService.js";
 
 export async function getApplicationStatus(req, res) {
     const applicationId = req.params.applicationId;
+
+    try {
+        const authorization = await authenticateApplicationPin(applicationId, req.body?.pin);
+        if (!authorization.verified) return res.status(403).json({ success: false, message: "Application ID or PIN is incorrect." });
+    } catch (error) {
+        console.error("Application verification error:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to verify application right now." });
+    }
 
     if (!applicationId) {
         return res.status(400).json({

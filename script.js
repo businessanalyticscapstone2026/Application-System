@@ -631,6 +631,9 @@ function setupFormMode() {
   const sessionId =
     params.get("session");
 
+  const pinFields = document.getElementById("application-pin-fields");
+  if (pinFields && (mode === "edit" || mode === "request-edit" || mode === "duplicate-update")) pinFields.hidden = true;
+
   const isNormalEdit =
     (mode === "edit" ||
       mode === "request-edit") &&
@@ -1048,8 +1051,13 @@ async function loadApplicationForEditing() {
         encodeURIComponent(applicationId);
     }
 
+    const requestHeaders = {};
+    if (!isDuplicateUpdate) {
+      window.__applicationPin = window.prompt("Enter your 4–6 digit Personal PIN to open this application for editing.") || "";
+      requestHeaders["x-application-pin"] = window.__applicationPin;
+    }
     const response =
-      await fetch(loadUrl);
+      await fetch(loadUrl, { headers: requestHeaders });
 
     const result =
       await response.json();
@@ -4682,6 +4690,11 @@ function setupFormSubmitConfirmation() {
       mode === "duplicate-update" &&
       Boolean(duplicateSessionId);
 
+    if (!isPendingEdit && !isDuplicateUpdate) {
+      payload.personalPin = document.getElementById("personal-pin")?.value || "";
+      payload.confirmPersonalPin = document.getElementById("confirm-personal-pin")?.value || "";
+    }
+
     const files = {};
     const uploadFields = [
       ["valid_id_front", "upload-valid-id-front"],
@@ -4729,9 +4742,11 @@ function setupFormSubmitConfirmation() {
       requestMethod = "POST";
     }
 
+    const headers = { "Content-Type": "application/json" };
+    if (isPendingEdit) headers["x-application-pin"] = window.__applicationPin || "";
     const response = await fetch(requestUrl, {
       method: requestMethod,
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({ payload, files })
     });
 
@@ -4894,6 +4909,17 @@ function setupFormSubmitConfirmation() {
     if (!allConsentsChecked) {
       showInlineError('Please confirm all required statements before submitting the application.');
       return false;
+    }
+
+    const currentFormMode = new URLSearchParams(window.location.search).get("mode");
+    if (currentFormMode !== "edit" && currentFormMode !== "request-edit" && currentFormMode !== "duplicate-update") {
+      const pin = document.getElementById("personal-pin")?.value || "";
+      const confirmation = document.getElementById("confirm-personal-pin")?.value || "";
+      if (!/^\d{4,6}$/.test(pin) || pin !== confirmation) {
+        showInlineError("Enter and confirm the same 4–6 digit Personal PIN.");
+        document.getElementById("personal-pin")?.focus();
+        return false;
+      }
     }
 
     const requiredUploads = [
@@ -5915,6 +5941,7 @@ function setupVerificationPage() {
   const API_BASE_URL = '/api/applications';
   let currentApplicationId = "";
   let currentApplicationStatus = "";
+  let currentApplicationPin = "";
 
   const toTimelineStatus = function (statusValue) {
     const normalized = (statusValue || '').trim().toLowerCase();
@@ -5956,10 +5983,15 @@ function setupVerificationPage() {
     return 'Your application status has been updated.';
   };
 
-  const fetchVerificationRecord = async function (applicationId) {
-    const response = await fetch(`${API_BASE_URL}/status/${encodeURIComponent(applicationId)}`);
+  const fetchVerificationRecord = async function (applicationId, pin) {
+    const response = await fetch(`${API_BASE_URL}/status/${encodeURIComponent(applicationId)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pin })
+    });
     const result = await response.json();
 
+    if (response.status === 403) return null;
     if (!response.ok) {
       if (response.status === 404) {
         return null;
@@ -6172,7 +6204,8 @@ function setupVerificationPage() {
 
     let record = null;
     try {
-      record = await fetchVerificationRecord(applicationId);
+      currentApplicationPin = document.getElementById("application-pin-input")?.value || "";
+      record = await fetchVerificationRecord(applicationId, currentApplicationPin);
     } catch (error) {
       if (errorLabel) {
         errorLabel.textContent = "Unable to check status right now. Please try again.";
@@ -6186,7 +6219,7 @@ function setupVerificationPage() {
 
     if (!record) {
       if (errorLabel) {
-        errorLabel.textContent = "Invalid ID or ID not existing.";
+        errorLabel.textContent = "Application ID or PIN is incorrect. Please try again or contact OSCA for assistance.";
       }
       inputField.focus();
       if (submitButton) {
@@ -6657,7 +6690,7 @@ function setupRequestIdModal() {
           "/id-request",
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", "x-application-pin": currentApplicationPin },
             body: JSON.stringify({
               payload: requestPayload,
               files: uploadedFiles

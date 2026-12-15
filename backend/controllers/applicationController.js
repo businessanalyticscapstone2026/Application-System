@@ -9,7 +9,8 @@ import {
     getVerifiedDuplicateApplication as getVerifiedDuplicateApplicationService,
     updateVerifiedDuplicateApplication as updateVerifiedDuplicateApplicationService,
     recoverVerifiedApplicationId as recoverVerifiedApplicationIdService,
-    updateDocumentAuthentication as updateDocumentAuthenticationService
+    updateDocumentAuthentication as updateDocumentAuthenticationService,
+    authenticateApplicationPin
 } from "../services/applicationService.js";
 import { sendApplicationIdSms } from "../services/smsService.js";
 import { createUploadTicket, hydrateUploadedFiles } from "../services/storageService.js";
@@ -69,8 +70,13 @@ export async function registerApplication(req, res) {
     try {
 
         const payload = readRequestPayload(req);
-
-        const result = await registerApplicationService(payload, await readRequestFiles(req));
+        if (!/^\d{4,6}$/.test(String(payload.personalPin || "")) || payload.personalPin !== payload.confirmPersonalPin) {
+            return res.status(400).json({ success: false, message: "Enter and confirm a 4 to 6 digit PIN." });
+        }
+        const personalPin = payload.personalPin;
+        delete payload.personalPin;
+        delete payload.confirmPersonalPin;
+        const result = await registerApplicationService(payload, await readRequestFiles(req), personalPin);
         if (result.duplicate) {
             return res.status(409).json({
                 success: false,
@@ -147,6 +153,8 @@ export async function getApplicationById(req, res) {
     }
 
     try {
+        const authorization = await authenticateApplicationPin(applicationId, req.get("x-application-pin"));
+        if (!authorization.verified) return res.status(403).json({ success: false, message: "Application ID or PIN is incorrect." });
         const result = await getApplicationByIdService(applicationId);
 
         if (!result) {
@@ -178,6 +186,9 @@ export async function updateApplication(req, res) {
     const applicationId = req.params.applicationId;
 
     try {
+
+        const authorization = await authenticateApplicationPin(applicationId, req.get("x-application-pin"));
+        if (!authorization.verified) return res.status(403).json({ success: false, message: "Application ID or PIN is incorrect." });
 
         const payload = readRequestPayload(req);
 
@@ -212,6 +223,8 @@ export async function submitIdRequest(req, res) {
         req.params.applicationId;
 
     try {
+        const authorization = await authenticateApplicationPin(applicationId, req.get("x-application-pin"));
+        if (!authorization.verified) return res.status(403).json({ success: false, message: "Application ID or PIN is incorrect." });
         const payload =
             readRequestPayload(req);
 
