@@ -510,9 +510,9 @@ async function runOpenAICompatibleProvider({
       ],
       stream: true,
       temperature: 0.2,
-      max_tokens: 700
+      max_tokens: 450
     }),
-    signal: AbortSignal.timeout(45000)
+    signal: AbortSignal.timeout(20000)
   });
 
   if (!response.ok) {
