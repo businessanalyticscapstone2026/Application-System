@@ -694,6 +694,21 @@ function setupFormMode() {
   }
 }
 
+function setupPinVisibilityToggles() {
+  document.querySelectorAll(".pin-visibility-toggle").forEach(function (button) {
+    button.addEventListener("click", function () {
+      const input = button.parentElement?.querySelector("input");
+      const icon = button.querySelector(".material-symbols-outlined");
+      if (!input || !icon) return;
+      const showPin = input.type === "password";
+      input.type = showPin ? "text" : "password";
+      button.setAttribute("aria-pressed", String(showPin));
+      button.setAttribute("aria-label", showPin ? "Hide Personal PIN" : "Show Personal PIN");
+      icon.textContent = showPin ? "visibility_off" : "visibility";
+    });
+  });
+}
+
 async function loadApplicationForEditing() {
   const isFormPage =
     window.location.pathname.endsWith("form.html");
@@ -1053,7 +1068,7 @@ async function loadApplicationForEditing() {
 
     const requestHeaders = {};
     if (!isDuplicateUpdate) {
-      window.__applicationPin = window.prompt("Enter your 4–6 digit Personal PIN to open this application for editing.") || "";
+      window.__applicationPin = window.prompt("Enter your 6-digit Personal PIN to open this application for editing.") || "";
       requestHeaders["x-application-pin"] = window.__applicationPin;
     }
     const response =
@@ -4915,8 +4930,8 @@ function setupFormSubmitConfirmation() {
     if (currentFormMode !== "edit" && currentFormMode !== "request-edit" && currentFormMode !== "duplicate-update") {
       const pin = document.getElementById("personal-pin")?.value || "";
       const confirmation = document.getElementById("confirm-personal-pin")?.value || "";
-      if (!/^\d{4,6}$/.test(pin) || pin !== confirmation) {
-        showInlineError("Enter and confirm the same 4–6 digit Personal PIN.");
+      if (!/^\d{6}$/.test(pin) || pin !== confirmation) {
+        showInlineError("Enter and confirm the same 6-digit Personal PIN.");
         document.getElementById("personal-pin")?.focus();
         return false;
       }
@@ -5828,6 +5843,7 @@ function setupTrackStatusModal() {
 
   const closeModal = function () {
     modal.hidden = true;
+    modal.classList.remove("pin-recovery-only");
     document.body.classList.remove("track-status-open");
     if (previousScrollbarCompensation !== null) {
       if (previousScrollbarCompensation) {
@@ -5874,8 +5890,19 @@ function setupTrackStatusModal() {
   });
 
   window.addEventListener("message", function (event) {
-    if (event.origin !== window.location.origin || event.data?.type !== "close-track-status") return;
-    closeModal();
+    if (event.origin !== window.location.origin) return;
+    if (event.data?.type === "open-pin-recovery") {
+      modal.classList.add("pin-recovery-only");
+      const applicationId = encodeURIComponent(String(event.data?.applicationId || "").trim());
+      if (frame) frame.src = `trackstatus.html?pinRecovery=1&id=${applicationId}`;
+      return;
+    }
+    if (event.data?.type === "return-to-track-status") {
+      modal.classList.remove("pin-recovery-only");
+      if (frame) frame.src = "trackstatus.html";
+      return;
+    }
+    if (event.data?.type === "close-track-status") closeModal();
   });
 }
 
@@ -5927,6 +5954,49 @@ function setupVerificationPage() {
   const requestIdButton = document.getElementById("request-id-button");
   const editApplicationStep2 = document.getElementById("edit-application-step2");
   const editApplicationStep3 = document.getElementById("edit-application-step3");
+  const recoveryApplicationId = document.getElementById("recovery-application-id");
+  const recoveryMobileNumber = document.getElementById("recovery-mobile-number");
+  const sendRecoveryCodeButton = document.getElementById("send-pin-recovery-code");
+  const recoveryRequestMessage = document.getElementById("pin-recovery-request-message");
+  const recoveryCodeFields = document.getElementById("pin-recovery-code-fields");
+  const recoveryResetFields = document.getElementById("pin-recovery-reset-fields");
+  const recoveryOtp = document.getElementById("recovery-otp");
+  const verifyRecoveryCodeButton = document.getElementById("verify-pin-recovery-code");
+  const recoveryCodeMessage = document.getElementById("pin-recovery-code-message");
+  const recoveryNewPin = document.getElementById("recovery-new-pin");
+  const recoveryConfirmPin = document.getElementById("recovery-confirm-pin");
+  const resetRecoveredPinButton = document.getElementById("reset-recovered-pin");
+  const recoveryResetMessage = document.getElementById("pin-recovery-reset-message");
+  const recoverySuccess = document.getElementById("pin-recovery-success");
+  const returnToTrackingButton = document.getElementById("return-to-application-tracking");
+  const pinRecoveryFields = document.getElementById("pin-recovery-fields");
+  const pinRecoveryModal = document.getElementById("pin-recovery-modal");
+  const openPinRecoveryButton = document.getElementById("open-pin-recovery");
+  const closePinRecoveryButton = document.getElementById("close-pin-recovery");
+  const recoveryOnlyMode = new URLSearchParams(window.location.search).get("pinRecovery") === "1";
+  let returningToTracking = false;
+  let recoveryResendTimer = null;
+  let recoveryResendRemaining = 0;
+
+  const startRecoveryResendCooldown = function () {
+    if (recoveryResendTimer) window.clearInterval(recoveryResendTimer);
+    recoveryResendRemaining = 60;
+    if (!sendRecoveryCodeButton) return;
+    sendRecoveryCodeButton.disabled = true;
+    sendRecoveryCodeButton.textContent = "Send again in 60 seconds";
+    recoveryResendTimer = window.setInterval(function () {
+      recoveryResendRemaining -= 1;
+      if (recoveryResendRemaining <= 0) {
+        window.clearInterval(recoveryResendTimer);
+        recoveryResendTimer = null;
+        recoveryResendRemaining = 0;
+        sendRecoveryCodeButton.disabled = false;
+        sendRecoveryCodeButton.textContent = "Send Code";
+        return;
+      }
+      sendRecoveryCodeButton.textContent = `Send again in ${recoveryResendRemaining} seconds`;
+    }, 1000);
+  };
   const closeButtons = [
     document.getElementById("close-verification-page-entry"),
     document.getElementById("close-verification-page-entry-secondary"),
@@ -5936,6 +6006,11 @@ function setupVerificationPage() {
 
   if (!entryStep || !statusStep || !entryForm || !inputField || !verifiedId || !verifiedApplicant || !verificationNote) {
     return;
+  }
+
+  if (recoveryOnlyMode) {
+    statusStep.hidden = true;
+    document.body.classList.add("pin-recovery-only");
   }
 
   const API_BASE_URL = '/api/applications';
@@ -6182,6 +6257,190 @@ function setupVerificationPage() {
     button.addEventListener("click", closeVerificationPage);
   });
 
+  openPinRecoveryButton?.addEventListener("click", function () {
+    const applicationId = normalizeApplicationId(inputField.value);
+    if (!applicationId || applicationId.replace(/^OSCA/i, "").trim().length === 0) {
+      if (errorLabel) errorLabel.textContent = "Enter your Application ID above first.";
+      inputField.focus();
+      return;
+    }
+    if (recoveryApplicationId) recoveryApplicationId.value = applicationId;
+    if (window.parent !== window) {
+      window.parent.postMessage({ type: "open-pin-recovery", applicationId }, window.location.origin);
+      return;
+    }
+    statusStep.hidden = true;
+    document.body.classList.add("pin-recovery-only");
+    if (!pinRecoveryModal?.open) pinRecoveryModal?.showModal();
+    recoveryApplicationId?.focus();
+  });
+  closePinRecoveryButton?.addEventListener("click", function () {
+    pinRecoveryModal?.close();
+  });
+  pinRecoveryModal?.addEventListener("click", function (event) {
+    if (event.target === pinRecoveryModal) pinRecoveryModal.close();
+  });
+  pinRecoveryModal?.addEventListener("close", function () {
+    if (returningToTracking) {
+      if (window.parent !== window) window.parent.postMessage({ type: "return-to-track-status" }, window.location.origin);
+      else {
+        document.body.classList.remove("pin-recovery-only");
+        entryStep.hidden = false;
+        inputField.focus();
+      }
+    } else if (recoveryOnlyMode && window.parent !== window) {
+      window.parent.postMessage({ type: "close-track-status" }, window.location.origin);
+    } else {
+      document.body.classList.remove("pin-recovery-only");
+      entryStep.hidden = false;
+      statusStep.hidden = true;
+      openPinRecoveryButton?.focus();
+    }
+  });
+
+  pinRecoveryFields?.addEventListener("keydown", function (event) {
+    if (event.key !== "Enter" || event.target?.tagName !== "INPUT") return;
+    event.preventDefault();
+    if (recoveryResetFields && !recoveryResetFields.hidden) resetRecoveredPinButton?.click();
+    else if (recoveryCodeFields && !recoveryCodeFields.hidden) verifyRecoveryCodeButton?.click();
+    else sendRecoveryCodeButton?.click();
+  });
+
+  sendRecoveryCodeButton?.addEventListener("click", async function () {
+    const applicationId = normalizeApplicationId(recoveryApplicationId?.value || "");
+    const mobileNumber = recoveryMobileNumber?.value.trim() || "";
+    if (!applicationId || !mobileNumber) {
+      if (recoveryRequestMessage) recoveryRequestMessage.textContent = !applicationId
+        ? "Return to tracking and enter your Application ID first."
+        : "Enter your registered mobile number.";
+      (!applicationId ? inputField : recoveryMobileNumber)?.focus();
+      return;
+    }
+
+    sendRecoveryCodeButton.disabled = true;
+    sendRecoveryCodeButton.textContent = "Sending code...";
+    if (recoveryRequestMessage) recoveryRequestMessage.textContent = "";
+    try {
+      const response = await fetch(`${API_BASE_URL}/pin-recovery/request`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ applicationId, mobileNumber })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || "We could not send a code right now. Contact OSCA Bauan for help.");
+      if (recoveryRequestMessage) recoveryRequestMessage.textContent = result.message || "If the details match, a code will be sent. Wait one minute before asking for another code.";
+      startRecoveryResendCooldown();
+      if (recoveryOtp) recoveryOtp.value = "";
+      if (recoveryCodeMessage) recoveryCodeMessage.textContent = "";
+      if (recoveryCodeFields) recoveryCodeFields.hidden = false;
+      if (recoveryResetFields) recoveryResetFields.hidden = true;
+      recoveryOtp?.focus();
+    } catch (error) {
+      if (recoveryRequestMessage) recoveryRequestMessage.textContent = error.message || "We could not send a code right now. Contact OSCA Bauan for help.";
+    } finally {
+      sendRecoveryCodeButton.disabled = recoveryResendRemaining > 0;
+      if (recoveryResendRemaining === 0) sendRecoveryCodeButton.textContent = "Send Code";
+    }
+  });
+
+  verifyRecoveryCodeButton?.addEventListener("click", async function () {
+    const applicationId = normalizeApplicationId(recoveryApplicationId?.value || "");
+    const otp = recoveryOtp?.value.trim() || "";
+    if (!/^\d{6}$/.test(otp)) {
+      if (recoveryCodeMessage) recoveryCodeMessage.textContent = "Enter the 6-digit code sent to your phone.";
+      recoveryOtp?.focus();
+      return;
+    }
+
+    verifyRecoveryCodeButton.disabled = true;
+    verifyRecoveryCodeButton.textContent = "Checking code...";
+    if (recoveryCodeMessage) recoveryCodeMessage.textContent = "";
+    try {
+      const response = await fetch(`${API_BASE_URL}/pin-recovery/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ applicationId, otp })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || "The code is incorrect or has expired. Request a new code or contact OSCA Bauan.");
+      if (recoveryCodeFields) recoveryCodeFields.hidden = true;
+      if (recoveryResetFields) recoveryResetFields.hidden = false;
+      if (recoveryResetMessage) recoveryResetMessage.textContent = result.message || "Code verified. Enter a new 6-digit PIN.";
+      recoveryNewPin?.focus();
+    } catch (error) {
+      if (recoveryCodeMessage) recoveryCodeMessage.textContent = error.message || "The code is incorrect or has expired. Request a new code or contact OSCA Bauan.";
+    } finally {
+      verifyRecoveryCodeButton.disabled = false;
+      verifyRecoveryCodeButton.textContent = "Verify code";
+    }
+  });
+
+  resetRecoveredPinButton?.addEventListener("click", async function () {
+    const applicationId = normalizeApplicationId(recoveryApplicationId?.value || "");
+    const otp = recoveryOtp?.value.trim() || "";
+    const newPin = recoveryNewPin?.value || "";
+    const confirmPin = recoveryConfirmPin?.value || "";
+    if (!/^\d{6}$/.test(otp)) {
+      if (recoveryResetMessage) recoveryResetMessage.textContent = "Enter the 6-digit code sent to your phone.";
+      recoveryOtp?.focus();
+      return;
+    }
+    if (!/^\d{6}$/.test(newPin) || newPin !== confirmPin) {
+      if (recoveryResetMessage) recoveryResetMessage.textContent = "Enter and confirm the same 6-digit PIN.";
+      (!/^\d{6}$/.test(newPin) ? recoveryNewPin : recoveryConfirmPin)?.focus();
+      return;
+    }
+
+    resetRecoveredPinButton.disabled = true;
+    resetRecoveredPinButton.textContent = "Changing PIN...";
+    if (recoveryResetMessage) recoveryResetMessage.textContent = "";
+    try {
+      const response = await fetch(`${API_BASE_URL}/pin-recovery/reset`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ applicationId, otp, newPin, confirmPin })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || "The code is incorrect or has expired. Request a new code or contact OSCA Bauan.");
+      if (recoveryResetFields) recoveryResetFields.hidden = true;
+      if (recoveryCodeFields) recoveryCodeFields.hidden = true;
+      if (recoveryRequestMessage) recoveryRequestMessage.textContent = "";
+      if (recoverySuccess) recoverySuccess.hidden = false;
+      recoveryOtp.value = "";
+      recoveryNewPin.value = "";
+      recoveryConfirmPin.value = "";
+      returnToTrackingButton?.focus();
+    } catch (error) {
+      if (recoveryResetMessage) recoveryResetMessage.textContent = error.message || "The code is incorrect or has expired. Request a new code or contact OSCA Bauan.";
+    } finally {
+      resetRecoveredPinButton.disabled = false;
+      resetRecoveredPinButton.textContent = "Change my PIN";
+    }
+  });
+
+  returnToTrackingButton?.addEventListener("click", function () {
+    returningToTracking = true;
+    const applicationId = normalizeApplicationId(recoveryApplicationId?.value || "");
+    if (applicationId) inputField.value = applicationId;
+    if (pinRecoveryModal?.open) pinRecoveryModal.close();
+    if (recoverySuccess) recoverySuccess.hidden = true;
+    if (recoveryResendTimer) window.clearInterval(recoveryResendTimer);
+    recoveryResendTimer = null;
+    recoveryResendRemaining = 0;
+    if (sendRecoveryCodeButton) {
+      sendRecoveryCodeButton.disabled = false;
+      sendRecoveryCodeButton.textContent = "Send Code";
+    }
+    if (recoveryResetFields) recoveryResetFields.hidden = true;
+    if (recoveryCodeFields) recoveryCodeFields.hidden = true;
+    if (recoveryApplicationId) recoveryApplicationId.value = "";
+    if (recoveryMobileNumber) recoveryMobileNumber.value = "";
+    if (recoveryOtp) recoveryOtp.value = "";
+    if (recoveryNewPin) recoveryNewPin.value = "";
+    if (recoveryConfirmPin) recoveryConfirmPin.value = "";
+    document.getElementById("application-pin-input")?.focus();
+  });
+
   entryForm.addEventListener("submit", async function (event) {
     event.preventDefault();
 
@@ -6286,13 +6545,19 @@ function setupVerificationPage() {
 
   showEntryStep();
 
+  if (recoveryOnlyMode) {
+    recoveryApplicationId.value = normalizeApplicationId(new URLSearchParams(window.location.search).get("id") || "");
+    pinRecoveryModal?.showModal();
+    recoveryApplicationId.focus();
+  }
+
   const returnParams =
     new URLSearchParams(window.location.search);
 
   const returnApplicationId =
     returnParams.get("id");
 
-  if (returnApplicationId) {
+  if (returnApplicationId && !recoveryOnlyMode) {
     inputField.value =
       returnApplicationId;
 
@@ -7100,6 +7365,7 @@ function showDuplicateRecordModal(
 
 document.addEventListener("DOMContentLoaded", function () {
   protectApplicationForm();
+  setupPinVisibilityToggles();
   setupFormMode();
   blockNonNumericInput();
   wireFamilyRowButton();

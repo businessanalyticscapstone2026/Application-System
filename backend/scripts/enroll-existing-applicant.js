@@ -8,7 +8,7 @@ import { hashApplicationPin } from "../services/applicationService.js";
 const rl = readline.createInterface({ input: stdin, output: stdout });
 async function readHiddenPin() {
     if (!stdin.isTTY || typeof stdin.setRawMode !== "function") throw new Error("Run this recovery command in an interactive terminal.");
-    stdout.write("New 4–6 digit PIN (input hidden): ");
+    stdout.write("New 6-digit PIN (input hidden): ");
     stdin.setRawMode(true);
     stdin.resume();
     return await new Promise((resolve, reject) => {
@@ -29,7 +29,7 @@ try {
     const applicationId = (await rl.question("Verified Application ID: ")).trim();
     rl.close();
     const pin = await readHiddenPin();
-    if (!applicationId || !/^\d{4,6}$/.test(pin)) throw new Error("A valid Application ID and 4–6 digit PIN are required.");
+    if (!applicationId || !/^\d{6}$/.test(pin)) throw new Error("A valid Application ID and 6-digit PIN are required.");
 
     const { data: application, error: lookupError } = await supabase.from("applications")
         .select("application_id").eq("application_id", applicationId).maybeSingle();

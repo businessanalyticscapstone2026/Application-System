@@ -1,5 +1,5 @@
 
-function normalizePhilippineNumber(phone) {
+export function normalizePhilippineNumber(phone) {
   const digits = String(phone ?? "").replace(/\D/g, "");
 
   if (digits.startsWith("639") && digits.length === 12) {
@@ -19,6 +19,37 @@ function normalizePhilippineNumber(phone) {
   }
 
   throw new Error("Applicant's mobile number is not in a valid Philippine format.");
+}
+
+export async function sendPinRecoveryOtpSms({ phone, otp, applicationId }) {
+  const secretKey = process.env.UNISMS_SECRET_KEY;
+  const senderId = process.env.UNISMS_SENDER_ID || "Unisoft";
+  if (!secretKey) throw new Error("UNISMS_SECRET_KEY is not configured.");
+  if (!phone || !/^\d{6}$/.test(String(otp || ""))) throw new Error("A valid recipient and recovery code are required.");
+
+  const recipient = normalizePhilippineNumber(phone);
+  const content = `OSCA Bauan: Your PIN reset code is ${otp}. It expires in 5 minutes. Do not share this code.`;
+  const credentials = Buffer.from(`${secretKey}:`).toString("base64");
+  const response = await fetch("https://unismsapi.com/api/sms", {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${credentials}`,
+      "Content-Type": "application/json",
+      Accept: "application/json"
+    },
+    body: JSON.stringify({
+      recipient,
+      content,
+      sender_id: senderId,
+      metadata: {
+        template: "application_pin_recovery",
+        application_id: String(applicationId)
+      }
+    })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result?.message || result?.error || `UniSMS returned HTTP ${response.status}.`);
+  return result;
 }
 
 export async function sendApplicationIdSms({ phone, applicationId }) {

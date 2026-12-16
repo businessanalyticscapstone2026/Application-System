@@ -439,6 +439,27 @@ body { margin: 0; background: var(--paper); color: var(--ink); font-family: "Atk
 .field input:focus, .field select:focus, .field textarea:focus { outline:none; background:#fff; border-color:var(--blue-mid); box-shadow:0 0 0 3px rgba(49,88,155,0.12); }
 .field.has-error input, .field.has-error select, .field.has-error textarea { border-color:var(--red); background:#fff5f5; }
 .field-error { color:#b42318; font-size:0.72rem; font-weight:700; }
+
+.pin-input-wrap { position:relative; }
+.pin-input-wrap input { width:100%; padding-right:3rem; }
+.pin-visibility-toggle {
+  position:absolute;
+  top:50%;
+  right:.55rem;
+  display:grid;
+  place-items:center;
+  width:2rem;
+  height:2rem;
+  padding:0;
+  transform:translateY(-50%);
+  border:0;
+  border-radius:50%;
+  background:transparent;
+  color:#52647d;
+  cursor:pointer;
+}
+.pin-visibility-toggle:hover { background:rgba(36, 76, 136, .08); }
+.pin-visibility-toggle:focus-visible { outline:2px solid var(--blue-mid); outline-offset:2px; }
 .form-error { display:block; margin-top:10px; color:#b42318; font-size:0.78rem; font-weight:700; }
 
 /* OSM mini bind */

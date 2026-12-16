@@ -78,7 +78,56 @@
         >
 
         <label class="verify-field-label" for="application-pin-input">Personal PIN</label>
-        <input id="application-pin-input" type="password" inputmode="numeric" pattern="[0-9]{4,6}" minlength="4" maxlength="6" autocomplete="off" aria-label="Personal PIN" required>
+        <div class="verify-pin-input-wrap">
+          <input id="application-pin-input" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="off" placeholder="Enter your 6-digit PIN" aria-label="Personal PIN" required>
+          <button class="pin-visibility-toggle" type="button" aria-label="Show Personal PIN" aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+        </div>
+
+        <button id="open-pin-recovery" class="forgot-pin-open" type="button">Forgot PIN?</button>
+        <dialog id="pin-recovery-modal" class="pin-recovery-modal" aria-labelledby="pin-recovery-title">
+          <div class="pin-recovery-dialog">
+            <button id="close-pin-recovery" class="pin-recovery-close" type="button" aria-label="Close PIN recovery"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+            <span class="verify-entry-icon material-symbols-outlined" aria-hidden="true">lock_reset</span>
+            <p class="verify-eyebrow pin-recovery-eyebrow">PIN Recovery</p>
+            <h2 id="pin-recovery-title" class="verify-step-title">Forgot PIN?</h2>
+            <p class="verify-copy pin-recovery-description">Enter your registered mobile number. We will send you a verification code to reset your PIN.</p>
+          <div id="pin-recovery-fields" class="pin-recovery-fields">
+            <input id="recovery-application-id" type="hidden">
+            <label for="recovery-mobile-number">Registered mobile number</label>
+            <input id="recovery-mobile-number" type="tel" inputmode="numeric" autocomplete="tel" placeholder="Enter your registered mobile number">
+            <button id="send-pin-recovery-code" class="verify-primary-button" type="button">Send Code</button>
+            <p id="pin-recovery-request-message" class="pin-recovery-message" role="status" aria-live="polite"></p>
+
+            <div id="pin-recovery-code-fields" hidden>
+              <label for="recovery-otp">6-digit code</label>
+              <input id="recovery-otp" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="Enter the code from your phone">
+              <button id="verify-pin-recovery-code" class="verify-primary-button" type="button">Verify code</button>
+              <p id="pin-recovery-code-message" class="pin-recovery-message" role="status" aria-live="polite"></p>
+            </div>
+
+            <div id="pin-recovery-reset-fields" hidden>
+              <label for="recovery-new-pin">New 6-digit PIN</label>
+              <div class="recovery-pin-wrap">
+                <input id="recovery-new-pin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="new-password" placeholder="Create a 6-digit PIN">
+                <button class="pin-visibility-toggle" type="button" aria-label="Show new PIN" aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+              </div>
+              <label for="recovery-confirm-pin">Confirm new PIN</label>
+              <div class="recovery-pin-wrap">
+                <input id="recovery-confirm-pin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="new-password" placeholder="Enter the new PIN again">
+                <button class="pin-visibility-toggle" type="button" aria-label="Show confirmed PIN" aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+              </div>
+              <button id="reset-recovered-pin" class="verify-primary-button" type="button">Change my PIN</button>
+              <p id="pin-recovery-reset-message" class="pin-recovery-message" role="status" aria-live="polite"></p>
+            </div>
+
+            <div id="pin-recovery-success" class="pin-recovery-success" role="status" aria-live="polite" hidden>
+              <strong>Your PIN has been successfully changed!</strong>
+              <p>You can now use your new PIN to track your application.</p>
+              <button id="return-to-application-tracking" class="verify-primary-button" type="button">Back to tracking</button>
+            </div>
+          </div>
+          </div>
+        </dialog>
 
         <p
           id="application-id-error"
