@@ -12,15 +12,13 @@
     .muted{color:#64718a}.notice{background:#fff8e8;border:1px solid #f0d69b;padding:14px 16px;border-radius:12px;margin:16px 0}
     .card{background:#fff;border:1px solid #e2e7f0;border-radius:16px;padding:20px;margin:16px 0;box-shadow:0 5px 18px #16264a0a}
     .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.field{display:flex;flex-direction:column;gap:7px;margin:10px 0}
-    label{font-weight:650;font-size:14px}input,select{font:inherit;border:1px solid #ccd4e2;border-radius:9px;padding:11px;background:#fff;width:100%}
+    label{font-weight:650;font-size:14px}input{font:inherit;border:1px solid #ccd4e2;border-radius:9px;padding:11px;background:#fff;width:100%}
     input[type=file]{padding:9px}.preview{width:100%;height:230px;object-fit:contain;background:#f1f4f9;border:1px dashed #c7d0df;border-radius:10px}
     button{border:0;border-radius:10px;padding:12px 17px;font-weight:700;cursor:pointer;background:#163b82;color:#fff}
     button.secondary{background:#e9eef8;color:#17366f}button:disabled{opacity:.55;cursor:not-allowed}
-    .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
-    .result{display:none}.score{font-size:34px;font-weight:800;color:#153a80}
-    .pill{display:inline-block;padding:5px 10px;border-radius:99px;background:#eaf0fb;color:#17366f;font-weight:700;font-size:12px}
+    .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.result{display:none}
+    .score{font-size:34px;font-weight:800;color:#153a80}.pill{display:inline-block;padding:5px 10px;border-radius:99px;background:#eaf0fb;color:#17366f;font-weight:700;font-size:12px}
     .small{font-size:12px}.error{color:#a12626}
-
     @media(max-width:700px){.grid{grid-template-columns:1fr}.shell{margin:22px auto}.preview{height:190px}}
   </style>
 </head>
@@ -29,19 +27,13 @@
   <header>
     <div class="pill">TEMPORARY TESTING TOOL · NOT PART OF THE APPLICANT PORTAL</div>
     <h1>Facial Matching Evaluation</h1>
-    <p class="muted">Controlled comparison using the application's YuNet face detection and SFace cosine-similarity implementation.</p>
+    <p class="muted">Upload two images and compare them using the application's YuNet face detection and SFace cosine-similarity implementation.</p>
   </header>
-
   <div class="notice">
     <strong>Privacy and testing reminder</strong>
-    <p class="small">Use only authorized, de-identified or synthetic test images. Do not upload real applicants' facial images without documented authorization. Images are processed in memory for comparison and are not saved by this tool. The test log contains scores and test labels only.</p>
+    <p class="small">Use only authorized, de-identified or synthetic test images. Do not upload real applicants' facial images without documented authorization. Images are processed in memory for comparison and are not saved by this tool.</p>
   </div>
-
   <section class="card">
-    <div class="field">
-      <label for="accessKey">Temporary testing access key</label>
-      <input id="accessKey" type="password" autocomplete="off" placeholder="Enter the access key provided by the project team">
-    </div>
     <div class="grid">
       <div>
         <div class="field"><label for="imageA">Image A – Reference image</label><input id="imageA" type="file" accept="image/jpeg,image/png,image/webp"></div>
@@ -52,20 +44,9 @@
         <img id="previewB" class="preview" alt="Preview of comparison image">
       </div>
     </div>
-  </section>
-
-  <section class="card">
-    <h2 style="margin-top:0">Test classification</h2>
-    <div class="grid">
-      <div class="field"><label for="pairType">Pair type</label><select id="pairType"><option value="Genuine match">Genuine match – same person</option><option value="Nonmatch">Nonmatch – different people</option></select></div>
-      <div class="field"><label for="condition">Image condition</label><select id="condition"><option>Clear / well-lit</option><option>Dim lighting</option><option>Low image quality</option><option>Older ID photo vs current image</option><option>Different camera conditions</option><option>Other / mixed condition</option></select></div>
-      <div class="field"><label for="testId">Test pair ID</label><input id="testId" maxlength="40" placeholder="e.g. GM-001 or NM-001"></div>
-      <div class="field"><label for="notes">Notes (no names or personal identifiers)</label><input id="notes" maxlength="120" placeholder="Optional observation"></div>
-    </div>
-    <div class="actions"><button id="compareBtn" type="button">Compare images</button><button id="clearBtn" class="secondary" type="button">Clear current test</button></div>
+    <div class="actions"><button id="compareBtn" type="button">Compare images</button><button id="clearBtn" class="secondary" type="button">Clear images</button></div>
     <p id="status" class="muted small" role="status" aria-live="polite"></p>
   </section>
-
   <section id="result" class="card result" aria-live="polite">
     <h2 style="margin-top:0">Comparison result</h2>
     <div class="grid">
@@ -75,7 +56,10 @@
     <p><strong>System decision:</strong> <span id="decision" class="pill">—</span></p>
     <p id="resultMessage" class="muted small"></p>
     <p class="small muted">This comparison uses YuNet face detection and SFace cosine similarity only; it does not run MiniFASNetV2 liveness detection. A match result is not proof of identity or application approval.</p>
-  </section><script>
+  </section>
+  <p class="muted small">Temporary research/testing utility. Remove this page and its API endpoint after evaluation is completed.</p>
+</main>
+<script>
 (() => {
   const $ = (id) => document.getElementById(id);
   const previews = [["imageA","previewA"],["imageB","previewB"]];
@@ -85,7 +69,6 @@
     else $(previewId).removeAttribute("src");
     $("result").style.display = "none";
   }));
-
   $("compareBtn").addEventListener("click", async () => {
     const a = $("imageA").files?.[0], b = $("imageB").files?.[0];
     if (!a || !b) return setStatus("Please upload both images before comparing.", true);
@@ -104,11 +87,9 @@
       $("resultMessage").textContent = data.message;
       $("result").style.display = "block";
       setStatus("Comparison completed.");
-    } catch (error) {
-      setStatus(error.message, true);
-    } finally { $("compareBtn").disabled = false; }
+    } catch (error) { setStatus(error.message, true); }
+    finally { $("compareBtn").disabled = false; }
   });
-
   $("clearBtn").addEventListener("click", () => {
     ["imageA","imageB"].forEach(id => $(id).value = "");
     previews.forEach(([,id]) => $(id).removeAttribute("src"));
@@ -117,81 +98,6 @@
   });
   function setStatus(message,isError=false){$("status").textContent=message;$("status").className=isError?"small error":"small muted";}
 })();
-</script>e html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex,nofollow">
-  <title>Temporary Facial Matching Evaluation | OSCA Bauan</title>
-  <style>
-    :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#172033;background:#f4f6fb}
-    *{box-sizing:border-box}body{margin:0}.shell{max-width:1060px;margin:36px auto;padding:0 18px}
-    header{margin-bottom:22px}h1{font-size:clamp(25px,4vw,36px);margin:0 0 8px;color:#102a62}p{line-height:1.55}
-    .muted{color:#64718a}.notice{background:#fff8e8;border:1px solid #f0d69b;padding:14px 16px;border-radius:12px;margin:16px 0}
-    .card{background:#fff;border:1px solid #e2e7f0;border-radius:16px;padding:20px;margin:16px 0;box-shadow:0 5px 18px #16264a0a}
-    .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.field{display:flex;flex-direction:column;gap:7px;margin:10px 0}
-    label{font-weight:650;font-size:14px}input,select{font:inherit;border:1px solid #ccd4e2;border-radius:9px;padding:11px;background:#fff;width:100%}
-    input[type=file]{padding:9px}.preview{width:100%;height:230px;object-fit:contain;background:#f1f4f9;border:1px dashed #c7d0df;border-radius:10px}
-    button{border:0;border-radius:10px;padding:12px 17px;font-weight:700;cursor:pointer;background:#163b82;color:#fff}
-    button.secondary{background:#e9eef8;color:#17366f}button:disabled{opacity:.55;cursor:not-allowed}
-    .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
-    .result{display:none}.score{font-size:34px;font-weight:800;color:#153a80}
-    .pill{display:inline-block;padding:5px 10px;border-radius:99px;background:#eaf0fb;color:#17366f;font-weight:700;font-size:12px}
-    .small{font-size:12px}.error{color:#a12626}
-
-    @media(max-width:700px){.grid{grid-template-columns:1fr}.shell{margin:22px auto}.preview{height:190px}}
-  </style>
-</head>
-<body>
-<main class="shell">
-  <header>
-    <div class="pill">TEMPORARY TESTING TOOL · NOT PART OF THE APPLICANT PORTAL</div>
-    <h1>Facial Matching Evaluation</h1>
-    <p class="muted">Controlled comparison using the application's YuNet face detection and SFace cosine-similarity implementation.</p>
-  </header>
-
-  <div class="notice">
-    <strong>Privacy and testing reminder</strong>
-    <p class="small">Use only authorized, de-identified or synthetic test images. Do not upload real applicants' facial images without documented authorization. Images are processed in memory for comparison and are not saved by this tool. The test log contains scores and test labels only.</p>
-  </div>
-
-  <section class="card">
-    <div class="field">
-      <label for="accessKey">Temporary testing access key</label>
-      <input id="accessKey" type="password" autocomplete="off" placeholder="Enter the access key provided by the project team">
-    </div>
-    <div class="grid">
-      <div>
-        <div class="field"><label for="imageA">Image A – Reference image</label><input id="imageA" type="file" accept="image/jpeg,image/png,image/webp"></div>
-        <img id="previewA" class="preview" alt="Preview of reference image">
-      </div>
-      <div>
-        <div class="field"><label for="imageB">Image B – Comparison image</label><input id="imageB" type="file" accept="image/jpeg,image/png,image/webp"></div>
-        <img id="previewB" class="preview" alt="Preview of comparison image">
-      </div>
-    </div>
-  </section>
-
-  <section class="card">
-    <h2 style="margin-top:0">Test classification</h2>
-    <div class="grid">
-      <div class="field"><label for="pairType">Pair type</label><select id="pairType"><option value="Genuine match">Genuine match – same person</option><option value="Nonmatch">Nonmatch – different people</option></select></div>
-      <div class="field"><label for="condition">Image condition</label><select id="condition"><option>Clear / well-lit</option><option>Dim lighting</option><option>Low image quality</option><option>Older ID photo vs current image</option><option>Different camera conditions</option><option>Other / mixed condition</option></select></div>
-      <div class="field"><label for="testId">Test pair ID</label><input id="testId" maxlength="40" placeholder="e.g. GM-001 or NM-001"></div>
-      <div class="field"><label for="notes">Notes (no names or personal identifiers)</label><input id="notes" maxlength="120" placeholder="Optional observation"></div>
-    </div>
-    <div class="actions"><button id="compareBtn" type="button">Compare images</button><button id="clearBtn" class="secondary" type="button">Clear current test</button></div>
-    <p id="status" class="muted small" role="status" aria-live="polite"></p>
-  </section>
-
-  <section id="result" class="card result" aria-live="polite">
-    <h2 style="margin-top:0">Comparison result</h2>
-    <div class="grid">
-      <div><div class="muted small">Cosine similarity</div><div id="score" class="score">—</div></div>
-      <div><div class="muted small">Configured threshold</div><div id="threshold" class="score">—</div></div>
-    </div>
-    <p><strong>System decision:</strong> <span id="decision" class="pill">—</span></p>
-    <p id="resultMessage" class="muted small"></p>
-    <p class="small muted">This comparison uses YuNet face detection and SFace cosine similarity only; it does not run MiniFASNetV2 liveness detection. A match result is not proof of identity or application approval.</p>
-  </section>>
+</script>
+</body>
+</html>
