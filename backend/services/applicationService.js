@@ -1,4 +1,166 @@
 import { supabase } from "../supabase.js";
+import { randomBytes, randomInt, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+import { normalizePhilippineNumber, sendPinRecoveryOtpSms } from "./smsService.js";
+
+const scrypt = promisify(scryptCallback);
+const HASH_OPTIONS = { N: 32768, r: 8, p: 1, maxmem: 67108864 };
+
+export async function hashApplicationPin(pin) {
+    const salt = randomBytes(16);
+    const derived = await scrypt(pin, salt, 64, HASH_OPTIONS);
+    return `scrypt$32768$8$1$${salt.toString("base64")}$${derived.toString("base64")}`;
+}
+
+export async function verifyApplicationPin(pin, encoded) {
+    try {
+        const [algorithm, n, r, p, saltText, hashText] = String(encoded || "").split("$");
+        if (algorithm !== "scrypt" || n !== "32768" || r !== "8" || p !== "1") return false;
+        const expected = Buffer.from(hashText, "base64");
+        const actual = await scrypt(pin, Buffer.from(saltText, "base64"), expected.length, HASH_OPTIONS);
+        return expected.length === actual.length && timingSafeEqual(expected, actual);
+    } catch { return false; }
+}
+
+async function writePinRecoveryAudit(applicationId, event, result) {
+    if (!applicationId) return;
+    const { error } = await supabase.from("application_pin_recovery_audit").insert([{ application_id: applicationId, event, result }]);
+    if (error) throw error;
+}
+
+export async function requestApplicationPinRecovery(applicationId, submittedPhone) {
+    const { data: application, error } = await supabase.from("applications")
+        .select("contact_number").eq("application_id", applicationId).maybeSingle();
+    if (error) throw error;
+    if (!application) {
+        await writePinRecoveryAudit(applicationId, "details_mismatch", "denied");
+        return;
+    }
+
+    let registeredPhone;
+    let suppliedPhone;
+    try {
+        registeredPhone = normalizePhilippineNumber(application.contact_number);
+        suppliedPhone = normalizePhilippineNumber(submittedPhone);
+    } catch {
+        await writePinRecoveryAudit(applicationId, "details_mismatch", "denied");
+        return;
+    }
+    if (registeredPhone !== suppliedPhone) {
+        await writePinRecoveryAudit(applicationId, "details_mismatch", "denied");
+        return;
+    }
+
+    const { data: security, error: securityError } = await supabase.from("application_security")
+        .select("pin_hash").eq("application_id", applicationId).maybeSingle();
+    if (securityError) throw securityError;
+    if (!security?.pin_hash) {
+        await writePinRecoveryAudit(applicationId, "legacy_unenrolled", "denied");
+        return;
+    }
+
+    const otp = String(randomInt(0, 1000000)).padStart(6, "0");
+    const otpHash = await hashApplicationPin(otp);
+    const { data: accepted, error: startError } = await supabase.rpc("start_application_pin_recovery", {
+        p_application_id: applicationId,
+        p_otp_hash: otpHash
+    });
+    if (startError) throw startError;
+    if (!accepted) {
+        await writePinRecoveryAudit(applicationId, "request_limited", "denied");
+        return;
+    }
+
+    try {
+        await sendPinRecoveryOtpSms({ phone: registeredPhone, otp, applicationId });
+    } catch (error) {
+        const { error: clearError } = await supabase.rpc("clear_application_pin_recovery", {
+            p_application_id: applicationId,
+            p_otp_hash: otpHash,
+            p_event: "sms_failed"
+        });
+        if (clearError) throw clearError;
+        // Do not log the recipient, OTP, or provider response.
+        console.error("PIN recovery SMS could not be delivered.");
+    }
+}
+
+export async function resetApplicationPinWithOtp({ applicationId, otp, newPin }) {
+    if (!/^\d{6}$/.test(String(otp || "")) || !/^\d{6}$/.test(String(newPin || ""))) return false;
+    const { data: security, error } = await supabase.from("application_security")
+        .select("recovery_otp_hash, recovery_otp_expires_at, recovery_otp_attempts")
+        .eq("application_id", applicationId).maybeSingle();
+    if (error) throw error;
+    const storedHash = security?.recovery_otp_hash;
+    if (!storedHash || Number(security.recovery_otp_attempts) >= 5 || Date.parse(security.recovery_otp_expires_at || "") <= Date.now()) {
+        await writePinRecoveryAudit(applicationId, "otp_invalid", "denied");
+        return false;
+    }
+
+    if (!await verifyApplicationPin(String(otp), storedHash)) {
+        const { error: attemptError } = await supabase.rpc("record_application_pin_recovery_failure", {
+            p_application_id: applicationId,
+            p_otp_hash: storedHash
+        });
+        if (attemptError) throw attemptError;
+        return false;
+    }
+
+    const newPinHash = await hashApplicationPin(String(newPin));
+    const { data: reset, error: resetError } = await supabase.rpc("complete_application_pin_recovery", {
+        p_application_id: applicationId,
+        p_otp_hash: storedHash,
+        p_new_pin_hash: newPinHash
+    });
+    if (resetError) throw resetError;
+    return Boolean(reset);
+}
+
+export async function verifyApplicationPinRecoveryCode(applicationId, otp) {
+    if (!/^\d{6}$/.test(String(otp || ""))) return false;
+    const { data: security, error } = await supabase.from("application_security")
+        .select("recovery_otp_hash, recovery_otp_expires_at, recovery_otp_attempts")
+        .eq("application_id", applicationId).maybeSingle();
+    if (error) throw error;
+    const storedHash = security?.recovery_otp_hash;
+    if (!storedHash || Number(security.recovery_otp_attempts) >= 5 || Date.parse(security.recovery_otp_expires_at || "") <= Date.now()) {
+        await writePinRecoveryAudit(applicationId, "otp_invalid", "denied");
+        return false;
+    }
+    if (!await verifyApplicationPin(String(otp), storedHash)) {
+        const { error: attemptError } = await supabase.rpc("record_application_pin_recovery_failure", {
+            p_application_id: applicationId,
+            p_otp_hash: storedHash
+        });
+        if (attemptError) throw attemptError;
+        return false;
+    }
+    await writePinRecoveryAudit(applicationId, "otp_verified", "success");
+    return true;
+}
+
+export async function authenticateApplicationPin(applicationId, pin) {
+    const genericFailure = { verified: false };
+    if (!/^\d{6}$/.test(String(pin || ""))) return genericFailure;
+    const { data: row, error } = await supabase.from("application_security")
+        .select("pin_hash, failed_attempts, locked_until").eq("application_id", applicationId).maybeSingle();
+    if (error) throw error;
+    if (!row || (row.locked_until && Date.parse(row.locked_until) > Date.now())) return genericFailure;
+    if (!await verifyApplicationPin(String(pin), row.pin_hash)) {
+        const attempts = Number(row.failed_attempts || 0) + 1;
+        const lockMinutes = attempts >= 5 ? Math.min(60, 2 ** (attempts - 5)) : 0;
+        const { error: updateError } = await supabase.from("application_security").update({
+            failed_attempts: attempts,
+            locked_until: lockMinutes ? new Date(Date.now() + lockMinutes * 60000).toISOString() : null
+        }).eq("application_id", applicationId);
+        if (updateError) throw updateError;
+        return genericFailure;
+    }
+    const { error: resetError } = await supabase.from("application_security")
+        .update({ failed_attempts: 0, locked_until: null }).eq("application_id", applicationId);
+    if (resetError) throw resetError;
+    return { verified: true };
+}
 import { uploadFile } from "./storageService.js";
 
 const FACE_VERIFICATION_URL =
@@ -481,7 +643,7 @@ export async function createDuplicateVerificationSession(
     return data;
 }
 
-export async function registerApplication(payload, files) {
+export async function registerApplication(payload, files, personalPin) {
 
     const {
         applicationsData,
@@ -554,6 +716,14 @@ export async function registerApplication(payload, files) {
         }
 
         applicationId = application.application_id;
+
+        const pinHash = await hashApplicationPin(String(personalPin || ""));
+        const { error: securityError } = await supabase.from("application_security").insert([{
+            application_id: applicationId,
+            pin_hash: pinHash,
+            failed_attempts: 0
+        }]);
+        if (securityError) throw securityError;
 
         // =================================================
         // SAVE AUTHORITATIVE FACE VERIFICATION RESULT

@@ -777,6 +777,23 @@
         </div>
 
         <!-- Hidden programmatic controls: the fixed action bar is the only visible submit/cancel UI. -->
+        <div class="row two" id="application-pin-fields">
+          <div class="field">
+            <label for="personal-pin">Personal PIN (6 digits)</label>
+            <div class="pin-input-wrap">
+              <input id="personal-pin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="new-password" />
+              <button class="pin-visibility-toggle" type="button" aria-label="Show Personal PIN" aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+            </div>
+            <small>You will need this PIN with your Application ID to track your application.</small>
+          </div>
+          <div class="field">
+            <label for="confirm-personal-pin">Confirm Personal PIN</label>
+            <div class="pin-input-wrap">
+              <input id="confirm-personal-pin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="new-password" />
+              <button class="pin-visibility-toggle" type="button" aria-label="Show confirmed Personal PIN" aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+            </div>
+          </div>
+        </div>
         <button type="button" class="btn submit" hidden>Submit</button>
         <button type="button" class="btn cancel" id="cancel-application" hidden>Cancel</button>
       </section>

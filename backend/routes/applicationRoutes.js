@@ -14,7 +14,10 @@ import {
     listStaffApplications,
     getStaffApplicationDetail,
     updateStaffApplicationStatus,
-    createApplicationUploadTicket
+    createApplicationUploadTicket,
+    requestApplicationPinRecovery,
+    verifyApplicationPinRecoveryCode,
+    resetApplicationPinWithOtp
 } from "../controllers/applicationController.js";
 
 import { getApplicationStatus } from "../controllers/statusController.js";
@@ -23,6 +26,9 @@ import { verifyFace, verifyAge, screenDocument, verificationHealth } from "../co
 const router = express.Router();
 
 router.post("/upload-ticket", createApplicationUploadTicket);
+router.post("/pin-recovery/request", requestApplicationPinRecovery);
+router.post("/pin-recovery/verify", verifyApplicationPinRecoveryCode);
+router.post("/pin-recovery/reset", resetApplicationPinWithOtp);
 router.post("/verify-face", verifyFace);
 router.post("/verify-age", verifyAge);
 router.post("/screen-document", screenDocument);
@@ -61,7 +67,7 @@ router.put(
     ]),
     updateVerifiedDuplicateRecord
 );
-router.get("/status/:applicationId", getApplicationStatus);
+router.post("/status/:applicationId", getApplicationStatus);
 router.post("/:applicationId/id-request",
     upload.fields([
         { name: "valid_id_front", maxCount: 1 },

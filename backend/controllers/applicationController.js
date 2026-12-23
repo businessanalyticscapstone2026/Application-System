@@ -9,7 +9,11 @@ import {
     getVerifiedDuplicateApplication as getVerifiedDuplicateApplicationService,
     updateVerifiedDuplicateApplication as updateVerifiedDuplicateApplicationService,
     recoverVerifiedApplicationId as recoverVerifiedApplicationIdService,
-    updateDocumentAuthentication as updateDocumentAuthenticationService
+    updateDocumentAuthentication as updateDocumentAuthenticationService,
+    authenticateApplicationPin,
+    requestApplicationPinRecovery as requestApplicationPinRecoveryService,
+    verifyApplicationPinRecoveryCode as verifyApplicationPinRecoveryCodeService,
+    resetApplicationPinWithOtp as resetApplicationPinWithOtpService
 } from "../services/applicationService.js";
 import { sendApplicationIdSms } from "../services/smsService.js";
 import { createUploadTicket, hydrateUploadedFiles } from "../services/storageService.js";
@@ -64,13 +68,73 @@ export async function testDatabase(req, res) {
     });
 }
 
+export async function requestApplicationPinRecovery(req, res) {
+    const genericResponse = {
+        success: true,
+        message: "If the details match an enrolled application, a code will be sent. Wait one minute before asking again. If no code arrives or you cannot use your registered number, contact OSCA Bauan."
+    };
+    try {
+        const applicationId = String(req.body?.applicationId || "").trim();
+        const mobileNumber = String(req.body?.mobileNumber || "").trim();
+        if (applicationId && mobileNumber) {
+            await requestApplicationPinRecoveryService(applicationId, mobileNumber);
+        }
+        return res.status(200).json(genericResponse);
+    } catch {
+        console.error("PIN recovery request could not be processed.");
+        return res.status(503).json({
+            success: false,
+            message: "We could not send a code right now. Please contact OSCA Bauan for help."
+        });
+    }
+}
+
+export async function resetApplicationPinWithOtp(req, res) {
+    const { applicationId, otp, newPin, confirmPin } = req.body || {};
+    if (!/^\d{6}$/.test(String(newPin || "")) || newPin !== confirmPin) {
+        return res.status(400).json({ success: false, message: "Enter the same 6-digit PIN in both boxes." });
+    }
+    try {
+        const reset = await resetApplicationPinWithOtpService({
+            applicationId: String(applicationId || "").trim(),
+            otp: String(otp || ""),
+            newPin: String(newPin)
+        });
+        if (!reset) {
+            return res.status(400).json({ success: false, message: "The code is incorrect or has expired. Request a new code or contact OSCA Bauan." });
+        }
+        return res.status(200).json({ success: true, message: "Your PIN has been successfully changed! You can now use your new PIN to track your application." });
+    } catch {
+        console.error("PIN recovery reset could not be completed.");
+        return res.status(503).json({ success: false, message: "We could not change your PIN right now. Please contact OSCA Bauan for help." });
+    }
+}
+
+export async function verifyApplicationPinRecoveryCode(req, res) {
+    const applicationId = String(req.body?.applicationId || "").trim();
+    const otp = String(req.body?.otp || "");
+    try {
+        const verified = applicationId && await verifyApplicationPinRecoveryCodeService(applicationId, otp);
+        if (!verified) return res.status(400).json({ success: false, message: "The code is incorrect or has expired. Request a new code or contact OSCA Bauan." });
+        return res.status(200).json({ success: true, message: "Code verified. Enter a new 6-digit PIN." });
+    } catch {
+        console.error("PIN recovery code could not be verified.");
+        return res.status(503).json({ success: false, message: "We could not verify the code right now. Please contact OSCA Bauan for help." });
+    }
+}
+
 export async function registerApplication(req, res) {
 
     try {
 
         const payload = readRequestPayload(req);
-
-        const result = await registerApplicationService(payload, await readRequestFiles(req));
+        if (!/^\d{6}$/.test(String(payload.personalPin || "")) || payload.personalPin !== payload.confirmPersonalPin) {
+            return res.status(400).json({ success: false, message: "Enter and confirm a 6-digit PIN." });
+        }
+        const personalPin = payload.personalPin;
+        delete payload.personalPin;
+        delete payload.confirmPersonalPin;
+        const result = await registerApplicationService(payload, await readRequestFiles(req), personalPin);
         if (result.duplicate) {
             return res.status(409).json({
                 success: false,
@@ -147,6 +211,8 @@ export async function getApplicationById(req, res) {
     }
 
     try {
+        const authorization = await authenticateApplicationPin(applicationId, req.get("x-application-pin"));
+        if (!authorization.verified) return res.status(403).json({ success: false, message: "Application ID or PIN is incorrect." });
         const result = await getApplicationByIdService(applicationId);
 
         if (!result) {
@@ -178,6 +244,9 @@ export async function updateApplication(req, res) {
     const applicationId = req.params.applicationId;
 
     try {
+
+        const authorization = await authenticateApplicationPin(applicationId, req.get("x-application-pin"));
+        if (!authorization.verified) return res.status(403).json({ success: false, message: "Application ID or PIN is incorrect." });
 
         const payload = readRequestPayload(req);
 
@@ -212,6 +281,8 @@ export async function submitIdRequest(req, res) {
         req.params.applicationId;
 
     try {
+        const authorization = await authenticateApplicationPin(applicationId, req.get("x-application-pin"));
+        if (!authorization.verified) return res.status(403).json({ success: false, message: "Application ID or PIN is incorrect." });
         const payload =
             readRequestPayload(req);
 

@@ -5440,6 +5440,10 @@ body.verify-page #verify-step-entry .verify-form {
   gap: 14px;
 }
 
+body.verify-page #application-id-error:empty {
+  display: none;
+}
+
 body.verify-page #verify-step-entry .verify-field-label {
   margin: 0 0 2px;
   color: #394e6c;
@@ -5454,7 +5458,7 @@ body.verify-page #application-id-input {
   padding: 12px 16px;
   border: 1px solid #1e4c9b;
   border-radius: 12px;
-  outline: 5px solid #e9eef6;
+  outline: none;
   background: #fff;
   color: #253c63;
   font: inherit;
@@ -5465,9 +5469,339 @@ body.verify-page #application-id-input::placeholder {
   color: #9ba8ba;
 }
 
-body.verify-page #application-id-input:focus-visible {
-  outline: 5px solid #e9eef6;
-  border-color: #1e4c9b;
+body.verify-page #application-id-input:focus {
+  outline: 3px solid rgba(10, 102, 194, 0.35);
+  outline-offset: 1px;
+  border-color: #0a66c2;
+}
+
+body.verify-page .forgot-pin-open {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #1e4c9b;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+body.verify-page .forgot-pin-open:focus-visible {
+  outline: 2px solid #1e4c9b;
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+body.verify-page .pin-recovery-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  width: min(500px, calc(100vw - 20px));
+  max-width: none;
+  max-height: min(90vh, 760px);
+  padding: 34px;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 22px;
+  background: #fff;
+  color: #253c63;
+  box-shadow: 0 22px 60px rgba(3, 13, 34, .24);
+}
+
+body.verify-page .pin-recovery-modal::backdrop {
+  background: rgba(5, 20, 45, .72);
+}
+
+body.verify-page.pin-recovery-only .pin-recovery-modal::backdrop {
+  background: transparent;
+}
+
+body.verify-page.pin-recovery-only {
+  background: #f1f5fa !important;
+}
+
+body.verify-page.pin-recovery-only #verify-step-entry > :not(#verify-id-form),
+body.verify-page.pin-recovery-only #verify-id-form > :not(#pin-recovery-modal) {
+  display: none !important;
+}
+
+body.verify-page .pin-recovery-dialog {
+  overscroll-behavior: contain;
+}
+
+body.verify-page .pin-recovery-dialog .verify-entry-icon {
+  margin-bottom: 20px;
+}
+
+body.verify-page .pin-recovery-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 20px;
+  color: #6b7a92;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+
+body.verify-page .pin-recovery-eyebrow::before {
+  width: 42px;
+  height: 3px;
+  background: #6b7a92;
+  content: "";
+}
+
+body.verify-page .pin-recovery-dialog .verify-step-title {
+  max-width: 580px;
+  margin: 0 0 18px;
+  color: #142b58;
+  font-size: clamp(2.2rem, 5vw, 2.8rem);
+  font-weight: 800;
+  letter-spacing: -.065em;
+  line-height: 1.04;
+}
+
+body.verify-page .pin-recovery-description {
+  margin: 0 0 18px;
+  color: #718099;
+  font-size: 1.05rem;
+  line-height: 1.75;
+}
+
+body.verify-page .pin-recovery-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #dce4ef;
+  border-radius: 50%;
+  background: #fff;
+  color: #1b3e7d;
+  font-size: 1.8rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+body.verify-page .pin-recovery-close:focus-visible {
+  outline: 2px solid #1e4c9b;
+  outline-offset: 2px;
+}
+
+body.verify-page .pin-recovery-close svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: square;
+  stroke-width: 3.5px;
+}
+
+body.verify-page .forgot-pin-contacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 8px;
+}
+
+@media (max-width: 520px) {
+  body.verify-page .pin-recovery-modal {
+    padding: 62px 20px 24px;
+    border-radius: 20px;
+  }
+
+  body.verify-page .pin-recovery-dialog .verify-entry-icon {
+    width: 50px;
+    height: 50px;
+    margin-bottom: 18px;
+    font-size: 25px;
+  }
+
+  body.verify-page .pin-recovery-eyebrow {
+    margin-bottom: 28px;
+    font-size: .88rem;
+  }
+
+  body.verify-page .pin-recovery-description {
+    font-size: 1rem;
+  }
+}
+
+body.verify-page .forgot-pin-contacts a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #1e4c9b;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+body.verify-page .forgot-pin-contacts a:focus-visible {
+  outline: 2px solid #1e4c9b;
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+body.verify-page .pin-recovery-fields {
+  display: grid;
+  gap: 14px;
+}
+
+body.verify-page .pin-recovery-fields[hidden],
+body.verify-page #pin-recovery-code-fields[hidden],
+body.verify-page #pin-recovery-reset-fields[hidden],
+body.verify-page #pin-recovery-success[hidden] {
+  display: none !important;
+}
+
+body.verify-page #pin-recovery-code-fields:not([hidden]),
+body.verify-page #pin-recovery-reset-fields:not([hidden]) {
+  display: grid;
+  gap: 14px;
+}
+
+body.verify-page .pin-recovery-fields label {
+  margin-top: 4px;
+  color: #394e6c;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+body.verify-page .pin-recovery-fields input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 54px;
+  padding: 12px 16px;
+  border: 1px solid #1e4c9b;
+  border-radius: 12px;
+  background: #fff;
+  color: #253c63;
+  font: inherit;
+  font-size: 1rem;
+}
+
+body.verify-page .pin-recovery-fields input:focus {
+  outline: 3px solid rgba(10, 102, 194, .25);
+  outline-offset: 1px;
+  border-color: #0a66c2;
+}
+
+body.verify-page .pin-recovery-fields .verify-primary-button {
+  min-height: 52px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 11px;
+  background: #1b3e7d;
+  box-shadow: 0 14px 30px rgba(27, 62, 125, .15);
+  color: #fff;
+  font-size: 1.08rem;
+  font-weight: 800;
+}
+
+body.verify-page .pin-recovery-fields .verify-primary-button:hover {
+  background: #142f64;
+}
+
+body.verify-page .pin-recovery-message {
+  margin: 0;
+  color: #394e6c;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+body.verify-page .recovery-pin-wrap {
+  position: relative;
+}
+
+body.verify-page .recovery-pin-wrap input {
+  padding-right: 3.25rem;
+}
+
+body.verify-page .recovery-pin-wrap .pin-visibility-toggle {
+  position: absolute;
+  top: 50%;
+  right: .55rem;
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  transform: translateY(-50%);
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #52647d;
+  cursor: pointer;
+}
+
+body.verify-page .recovery-pin-wrap .pin-visibility-toggle:focus-visible {
+  outline: 2px solid #1e4c9b;
+  outline-offset: 2px;
+}
+
+body.verify-page .pin-recovery-success {
+  padding: 14px;
+  border: 1px solid #b7d8c2;
+  border-radius: 12px;
+  background: #f0f8f2;
+  color: #234b33;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+body.verify-page .pin-recovery-success p {
+  margin: 6px 0 10px;
+}
+
+body.verify-page .verify-pin-input-wrap {
+  position: relative;
+}
+
+body.verify-page #application-pin-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding-right: 3.25rem;
+}
+
+body.verify-page .verify-pin-input-wrap .pin-visibility-toggle {
+  position: absolute;
+  top: 50%;
+  right: .55rem;
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  transform: translateY(-50%);
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #52647d;
+  cursor: pointer;
+}
+
+body.verify-page .verify-pin-input-wrap .pin-visibility-toggle:hover {
+  background: rgba(36, 76, 136, .08);
+}
+
+body.verify-page .verify-pin-input-wrap .pin-visibility-toggle:focus-visible {
+  outline: 2px solid #1e4c9b;
+  outline-offset: 2px;
 }
 
 body.verify-page #verify-step-entry .verify-actions {
@@ -5475,7 +5809,7 @@ body.verify-page #verify-step-entry .verify-actions {
   flex-wrap: wrap;
   align-items: center;
   gap: 20px;
-  margin-top: 8px;
+  margin-top: 0;
 }
 
 body.verify-page #verify-step-entry .verify-primary-button {
@@ -6101,6 +6435,7 @@ body.homepage-page.track-status-open .fixed-header {
 .track-status-modal[hidden] {
   display: none;
 }
+
 
 .track-status-frame {
   display: block;
