@@ -18,23 +18,41 @@ export async function evaluateFacePair(req, res) {
         body.append("image_a", new Blob([imageA.buffer], { type: imageA.mimetype || "application/octet-stream" }), "image-a");
         body.append("image_b", new Blob([imageB.buffer], { type: imageB.mimetype || "application/octet-stream" }), "image-b");
 
-        const endpoint = new URL("test-face-match", FACE_VERIFICATION_URL.replace(/\/+$/, "") + "/");
+        const endpoint = new URL("test-face-match", FACE_VERIFICATION_URL.replace(/\\/+$/, "") + "/");
         const response = await fetch(endpoint, {
             method: "POST",
             headers: { "x-facial-test-key": process.env.FACIAL_TEST_API_KEY },
             body,
             signal: AbortSignal.timeout(45000)
         });
-        const result = await response.json().catch(() => null);
-        if (!result) return res.status(502).json({ success: false, message: "The facial evaluation service returned an invalid response." });
-        return res.status(response.status).json(result);
+
+        const contentType = response.headers.get("content-type") || "unknown";
+        const responseText = await response.text();
+        let result = null;
+        try { result = responseText ? JSON.parse(responseText) : null; } catch {}
+
+        if (!response.ok) {
+            console.error("[facial-test] Face service returned", response.status, contentType, responseText.slice(0, 500));
+            return res.status(response.status >= 500 ? 502 : response.status).json({
+                success: false,
+                message: result?.detail || result?.message || `Face verification service returned HTTP ${response.status}.`
+            });
+        }
+        if (!result || typeof result !== "object") {
+            console.error("[facial-test] Face service returned non-JSON:", contentType, responseText.slice(0, 500));
+            return res.status(502).json({
+                success: false,
+                message: `Face verification service returned an unexpected response (${contentType}). Check the Vercel Face Verification deployment logs.`
+            });
+        }
+        return res.status(200).json(result);
     } catch (error) {
         console.error("[facial-test] Evaluation request failed:", error?.message || error);
         return res.status(error?.name === "TimeoutError" ? 504 : 502).json({
             success: false,
             message: error?.name === "TimeoutError"
                 ? "Facial comparison timed out. Please try again."
-                : "Unable to complete the facial comparison."
+                : "Unable to reach the facial verification service. Check its Vercel deployment and logs."
         });
     }
 }
