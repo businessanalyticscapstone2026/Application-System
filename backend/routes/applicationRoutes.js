@@ -18,21 +18,11 @@ import {
 } from "../controllers/applicationController.js";
 
 import { getApplicationStatus } from "../controllers/statusController.js";
-import { evaluateFacePair } from "../controllers/facialTestController.js";
 import { verifyFace, verifyAge, screenDocument, verificationHealth } from "../controllers/verificationController.js";
 
 const router = express.Router();
 
 router.post("/upload-ticket", createApplicationUploadTicket);
-// TEMPORARY: facial-pair evaluation endpoint. Remove after testing.
-router.post(
-    "/test-face-match",
-    upload.fields([
-        { name: "image_a", maxCount: 1 },
-        { name: "image_b", maxCount: 1 }
-    ]),
-    evaluateFacePair
-);
 router.post("/verify-face", verifyFace);
 router.post("/verify-age", verifyAge);
 router.post("/screen-document", screenDocument);
