@@ -68,4 +68,3 @@ async def test_face_match(
         "stored": False,
         "message": "Comparison completed. This result is for controlled evaluation only and is not an identity determination."
     }
-}
