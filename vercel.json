@@ -36,7 +36,7 @@
     "face-verification": {
       "root": "face-verification",
       "framework": "fastapi",
-      "entrypoint": "facial_app:app"
+      "entrypoint": "main:app"
     },
     "age-verification": {
       "root": "age-verification",
