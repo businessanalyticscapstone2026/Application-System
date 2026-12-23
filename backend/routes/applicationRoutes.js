@@ -18,7 +18,6 @@ import {
 } from "../controllers/applicationController.js";
 
 import { getApplicationStatus } from "../controllers/statusController.js";
-import { evaluateFacePair } from "../controllers/facialTestController.js";
 import { verifyFace, verifyAge, screenDocument, verificationHealth } from "../controllers/verificationController.js";
 
 const router = express.Router();
