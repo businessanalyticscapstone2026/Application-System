@@ -18,7 +18,8 @@ export async function evaluateFacePair(req, res) {
         body.append("image_a", new Blob([imageA.buffer], { type: imageA.mimetype || "application/octet-stream" }), "image-a");
         body.append("image_b", new Blob([imageB.buffer], { type: imageB.mimetype || "application/octet-stream" }), "image-b");
 
-        const endpoint = new URL("test-face-match", FACE_VERIFICATION_URL.replace(/\\/+$/, "") + "/");
+        const faceServiceBase = FACE_VERIFICATION_URL.endsWith("/") ? FACE_VERIFICATION_URL : FACE_VERIFICATION_URL + "/";
+        const endpoint = new URL("test-face-match", faceServiceBase);
         const response = await fetch(endpoint, {
             method: "POST",
             headers: { "x-facial-test-key": process.env.FACIAL_TEST_API_KEY },
